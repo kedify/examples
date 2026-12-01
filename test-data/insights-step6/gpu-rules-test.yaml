@@ -1,0 +1,43 @@
+fuzzy_compare: true
+rule_files: [gpu-rules.yaml]
+evaluation_interval: 30s
+tests:
+- interval: 30s
+  input_series:
+  - series: 'insights_gpu_binding{UUID="GPU-a",namespace="insights-step6-gpu",podUID="worker",container="app",profile="A100-SXM4-80GB"}'
+    values: '1x5'
+  - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{UUID="GPU-a"}'
+    values: '0x5'
+  - series: 'DCGM_FI_DEV_FB_USED_BYTES{UUID="GPU-a"}'
+    values: '30064771072x5'
+  - series: 'DCGM_FI_DEV_FB_CAPACITY_BYTES{UUID="GPU-a"}'
+    values: '85899345920x5'
+  - series: 'vllm:request_success_total{namespace="insights-step6-gpu",podUID="worker",container="app",finished_reason="stop"}'
+    values: '0+300x5'
+  - series: 'vllm:request_success_total{namespace="insights-step6-gpu",podUID="worker",container="app",finished_reason="abort"}'
+    values: '0+150x5'
+  promql_expr_test:
+  - expr: 'sum(kedify_insights_runtime_sample{deviceUUID="GPU-a",signal="framebuffer_used",podUID="worker"})'
+    eval_time: 2m
+    exp_samples: [{labels: '{}', value: 28672}]
+  - expr: 'sum(kedify_insights_runtime_sample{deviceUUID="GPU-a",signal="framebuffer_total",podUID="worker"})'
+    eval_time: 2m
+    exp_samples: [{labels: '{}', value: 81920}]
+  - expr: 'sum(kedify_insights_runtime_sample{deviceUUID="GPU-a",signal="utilization",podUID="worker"})'
+    eval_time: 2m
+    exp_samples: [{labels: '{}', value: 0}]
+  - expr: 'sum(kedify_insights_runtime_sample{signal="throughput",podUID="worker"})'
+    eval_time: 2m
+    exp_samples: [{labels: '{}', value: 10}]
+- interval: 30s
+  input_series:
+  - series: 'insights_gpu_binding{UUID="GPU-a",namespace="insights-step6-gpu",podUID="worker",container="app",profile="A100-SXM4-80GB"}'
+    values: '1x4'
+  - series: 'insights_gpu_binding{UUID="GPU-a",namespace="insights-step6-gpu",podUID="other",container="app",profile="A100-SXM4-80GB"}'
+    values: '1x4'
+  - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{UUID="GPU-a"}'
+    values: '0.5x4'
+  promql_expr_test:
+  - expr: 'kedify_insights_runtime_sample{signal="utilization"}'
+    eval_time: 1m
+    exp_samples: []
