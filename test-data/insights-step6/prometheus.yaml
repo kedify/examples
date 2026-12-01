@@ -1,0 +1,179 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: insights-step6-prometheus
+  namespace: insights-step6-jvm
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: insights-step6-prometheus
+  namespace: insights-step6-jvm
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: insights-step6-prometheus
+  namespace: insights-step6-jvm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: insights-step6-prometheus
+subjects:
+- kind: ServiceAccount
+  name: insights-step6-prometheus
+  namespace: insights-step6-jvm
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: insights-step6-prometheus
+  namespace: insights-step6-jvm
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 10s
+      evaluation_interval: 10s
+    rule_files:
+    - "/config/rules.yml"
+    scrape_configs:
+    - job_name: insights-step6-jvm
+      kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+          - insights-step6-jvm
+      relabel_configs:
+      - action: keep
+        source_labels:
+        - __meta_kubernetes_pod_label_app
+        - __meta_kubernetes_pod_container_name
+        - __meta_kubernetes_pod_container_port_name
+        regex: insights-step6-jvm;app;metrics
+      - source_labels:
+        - __meta_kubernetes_namespace
+        target_label: namespace
+      - source_labels:
+        - __meta_kubernetes_pod_container_name
+        target_label: container
+      - source_labels:
+        - __meta_kubernetes_pod_uid
+        target_label: podUID
+      - source_labels:
+        - __meta_kubernetes_pod_name
+        target_label: pod
+  rules.yml: |
+    groups:
+    - name: insights-step6-jvm
+      rules:
+      - record: kedify_insights_runtime_sample
+        expr: max by(namespace,container,podUID) (jvm_memory_bytes_used{area="heap"}) and on(namespace,container,podUID) (up{job="insights-step6-jvm"} == 1) and on(namespace,container,podUID) (time() - timestamp(up{job="insights-step6-jvm"}) < 30)
+        labels:
+          signal: heap_used
+          source: jvm-exporter
+      - record: kedify_insights_runtime_sample
+        expr: max by(namespace,container,podUID) (jvm_memory_bytes_committed{area="heap"}) and on(namespace,container,podUID) (up{job="insights-step6-jvm"} == 1) and on(namespace,container,podUID) (time() - timestamp(up{job="insights-step6-jvm"}) < 30)
+        labels:
+          signal: heap_committed
+          source: jvm-exporter
+      - record: kedify_insights_runtime_sample
+        expr: max by(namespace,container,podUID) (jvm_memory_bytes_max{area="heap"}) and on(namespace,container,podUID) (up{job="insights-step6-jvm"} == 1) and on(namespace,container,podUID) (time() - timestamp(up{job="insights-step6-jvm"}) < 30)
+        labels:
+          signal: heap_max
+          source: jvm-exporter
+      - record: kedify_insights_runtime_sample
+        expr: max by(namespace,container,podUID) (jvm_memory_bytes_used{area="nonheap"}) and on(namespace,container,podUID) (up{job="insights-step6-jvm"} == 1) and on(namespace,container,podUID) (time() - timestamp(up{job="insights-step6-jvm"}) < 30)
+        labels:
+          signal: nonheap_used
+          source: jvm-exporter
+      - record: kedify_insights_runtime_sample
+        expr: max by(namespace,container,podUID) (jvm_buffer_pool_used_bytes{pool="direct"}) and on(namespace,container,podUID) (up{job="insights-step6-jvm"} == 1) and on(namespace,container,podUID) (time() - timestamp(up{job="insights-step6-jvm"}) < 30)
+        labels:
+          signal: direct_used
+          source: jvm-exporter
+      - record: kedify_insights_runtime_sample
+        expr: max by(namespace,container,podUID) (sum by(namespace,container,podUID) (rate(jvm_gc_collection_seconds_sum[1m]))) and on(namespace,container,podUID) (up{job="insights-step6-jvm"} == 1) and on(namespace,container,podUID) (time() - timestamp(up{job="insights-step6-jvm"}) < 30)
+        labels:
+          signal: gc_fraction
+          source: jvm-exporter
+      - record: kedify_insights_runtime_sample
+        expr: max by(namespace,container,podUID) (fixture_cgroup_memory_bytes) and on(namespace,container,podUID) (up{job="insights-step6-jvm"} == 1) and on(namespace,container,podUID) (time() - timestamp(up{job="insights-step6-jvm"}) < 30)
+        labels:
+          signal: container_used
+          source: cgroup
+      - record: kedify_insights_runtime_sample
+        expr: max by(namespace,container,podUID) (fixture_cgroup_limit_bytes) and on(namespace,container,podUID) (up{job="insights-step6-jvm"} == 1) and on(namespace,container,podUID) (time() - timestamp(up{job="insights-step6-jvm"}) < 30)
+        labels:
+          signal: container_limit
+          source: cgroup
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insights-step6-prometheus
+  namespace: insights-step6-jvm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: insights-step6-prometheus
+  template:
+    metadata:
+      labels:
+        app: insights-step6-prometheus
+    spec:
+      serviceAccountName: insights-step6-prometheus
+      containers:
+      - name: prometheus
+        image: prom/prometheus:v3.10.0@sha256:4a61322ac1103a0e3aea2a61ef1718422a48fa046441f299d71e660a3bc71ae9
+        args:
+        - "--config.file=/config/prometheus.yml"
+        - "--storage.tsdb.path=/prometheus"
+        - "--storage.tsdb.retention.time=2h"
+        - "--storage.tsdb.retention.size=100MB"
+        ports:
+        - name: http
+          containerPort: 9090
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 300m
+            memory: 256Mi
+        volumeMounts:
+        - name: config
+          mountPath: "/config"
+          readOnly: true
+        - name: data
+          mountPath: "/prometheus"
+      volumes:
+      - name: config
+        configMap:
+          name: insights-step6-prometheus
+      - name: data
+        emptyDir:
+          sizeLimit: 150Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: insights-step6-prometheus
+  namespace: insights-step6-jvm
+spec:
+  selector:
+    app: insights-step6-prometheus
+  ports:
+  - port: 9090
+    targetPort: http
+    name: http

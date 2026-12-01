@@ -1,0 +1,15 @@
+# GPU and JVM guidance fixtures
+
+## Live JVM
+
+Apply `jvm.yaml`, then `prometheus.yaml`, to the intended lab context. The fixture runs Java 21 with `-Xms64m -Xmx128m`, an 8 MiB direct buffer and a 256 MiB container limit. Its configured Hotspot exporter serves application metrics. The process reads its own cgroup v2 memory gauges. The namespace-scoped Prometheus evaluates eight normalization rules every ten seconds and retains two hours locally.
+
+After twenty minutes, run KEDR with `--namespace insights-step6-jvm --runtime-guidance` and the scoped Prometheus service URL. Review the JVM row and its eight sources. The first five minutes of each container lifetime are excluded from steady-state guidance. The effective heap ceiling can differ from the JVM argument. To exercise connected collection, configure the Agent's federation service as `insights-step6-jvm/insights-step6-prometheus:9090`. Remove the dedicated namespace when finished.
+
+## GPU replay
+
+Run `python3 gpu_kedr_replay.py /path/to/kedr` with the Step 6 KEDR build. This test serves synthetic Kubernetes inventory and Prometheus samples on loopback and runs the normal KEDR command. It needs no cluster, device or cloud spend. The control file models two exclusive A100-SXM4-80GB devices for one worker. One device is unused throughout, the worker completes ten requests per second, the queue stays empty, and a qualified one-device trial sustains sixteen. The expected advisory is a two-to-one canary and 0.5 allocated GPU-hours in the measured interval.
+
+Real clusters must supply attributable DCGM utilization, framebuffer use and capacity for each physical UUID, verified exclusive ownership, per-worker successful throughput and queue, and a separately qualified same-revision one-device trial. See the [signal and canary contract](https://github.com/kedify/recommender/tree/insights-step6-recommender/runtimeguidance). Missing inputs produce an observation or hold. The archived lab A100 retained roughly 28 GiB with 0% utilization. A model can stay resident between requests. That observation supplies no evidence that a smaller device can run the same workload.
+
+The GPU replay exercises the live command against synthetic sources. The JVM fixture produces real process and cgroup measurements.

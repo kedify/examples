@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: insights-step6-jvm
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: insights-step6-jvm
+  namespace: insights-step6-jvm
+data:
+  Fixture.java: |
+    import io.prometheus.client.exporter.HTTPServer;
+    import io.prometheus.client.hotspot.DefaultExports;
+    import java.nio.ByteBuffer;
+    import java.nio.file.*;
+    import io.prometheus.client.Gauge;
+    public class Fixture {
+        static final byte[] retained = new byte[24 << 20];
+        static final ByteBuffer direct = ByteBuffer.allocateDirect(8 << 20);
+        public static void main(String[] args) throws Exception {
+            DefaultExports.initialize();
+            Gauge used = Gauge.build("fixture_cgroup_memory_bytes", "cgroup v2 memory.current").register();
+            Gauge limit = Gauge.build("fixture_cgroup_limit_bytes", "cgroup v2 memory.max").register();
+            new HTTPServer(9404);
+            for (int i = 0; ; i++) {
+                if (i % 100 == 0) {
+                    used.set(Long.parseLong(Files.readString(Path.of("/sys/fs/cgroup/memory.current")).trim()));
+                    limit.set(Long.parseLong(Files.readString(Path.of("/sys/fs/cgroup/memory.max")).trim()));
+                }
+                retained[i % retained.length] = (byte)i;
+                direct.put(i % direct.capacity(), (byte)i);
+                Thread.sleep(10);
+            }
+        }
+    }
+  pom.xml: |
+    <project xmlns="http://maven.apache.org/POM/4.0.0">
+      <modelVersion>4.0.0</modelVersion>
+      <groupId>io.kedify.lab</groupId><artifactId>insights-step6-jvm</artifactId><version>1</version>
+      <dependencies>
+        <dependency><groupId>io.prometheus</groupId><artifactId>simpleclient_hotspot</artifactId><version>0.16.0</version></dependency>
+        <dependency><groupId>io.prometheus</groupId><artifactId>simpleclient_httpserver</artifactId><version>0.16.0</version></dependency>
+      </dependencies>
+    </project>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insights-step6-jvm
+  namespace: insights-step6-jvm
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: insights-step6-jvm}
+  template:
+    metadata:
+      labels: {app: insights-step6-jvm}
+      annotations: {insights-step6-fixture-version: "2"}
+    spec:
+      automountServiceAccountToken: false
+      initContainers:
+      - name: prepare
+        image: maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
+        workingDir: /work
+        command: [sh, -ec]
+        args:
+        - |
+          mvn -B -q -f /src/pom.xml org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies -DoutputDirectory=/work/lib
+          javac -cp '/work/lib/*' -d /work /src/Fixture.java
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {cpu: "1", memory: 512Mi}
+        volumeMounts:
+        - {name: src, mountPath: /src, readOnly: true}
+        - {name: work, mountPath: /work}
+      containers:
+      - name: app
+        image: eclipse-temurin:21-jre@sha256:efbdac94c75eb3fb454923e1e312e3b4756a737bc2fc195b5d4d49f288c498b3
+        command: [java]
+        args: [-Xms64m, -Xmx128m, -cp, "/work:/work/lib/*", Fixture]
+        ports: [{name: metrics, containerPort: 9404}]
+        readinessProbe: {tcpSocket: {port: metrics}}
+        resources:
+          requests: {cpu: 25m, memory: 96Mi}
+          limits: {cpu: 300m, memory: 256Mi}
+        volumeMounts:
+        - {name: work, mountPath: /work, readOnly: true}
+      volumes:
+      - name: work
+        emptyDir: {sizeLimit: 80Mi}
+      - name: src
+        configMap: {name: insights-step6-jvm}
