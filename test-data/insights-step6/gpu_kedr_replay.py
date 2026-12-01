@@ -42,7 +42,7 @@ objects = {"deployments": ("Deployment", [deployment]), "replicasets": ("Replica
 
 def matrix(at):
     identity = {"__name__": "kedify_insights_runtime_sample", "namespace": ns, "container": "app",
-                "podUID": data["podUID"], "workloadUID": data["workloadUID"], "workloadRevision": data["revision"]}
+                "podUID": data["podUID"]}
     result = []
     def add(source, signal, value, **extra):
         result.append({"metric": {**identity, "signal": signal, "source": source, **extra},
@@ -54,7 +54,8 @@ def matrix(at):
                 deviceUUID=d["uuid"], profile=data["profile"])
     for signal in ("throughput", "queue"):
         add("serving", signal, data[signal])
-    add("verified-canary", "single_device_capacity", data["single_device_capacity"], profile=data["profile"])
+    add("verified-canary", "single_device_capacity", data["single_device_capacity"], profile=data["profile"],
+        workloadUID=data["workloadUID"], workloadRevision=data["revision"])
     return result
 
 

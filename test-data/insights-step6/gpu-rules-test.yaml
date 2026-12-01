@@ -16,7 +16,22 @@ tests:
     values: '0+300x5'
   - series: 'vllm:request_success_total{namespace="insights-step6-gpu",podUID="worker",container="app",finished_reason="abort"}'
     values: '0+150x5'
+  - series: 'kube_pod_container_resource_limits{namespace="insights-step6-gpu",container="app",uid="worker",resource="nvidia_com_gpu"}'
+    values: '2x5'
+  - series: 'insights_single_device_capacity_requests_per_second{namespace="insights-step6-gpu",container="app",podUID="worker",workloadUID="deploy",workloadRevision="v1",profile="A100-SXM4-80GB"}'
+    values: '16x5'
+  - series: 'insights_single_device_capacity_valid_until_seconds{namespace="insights-step6-gpu",container="app",podUID="worker",workloadUID="deploy",workloadRevision="v1",profile="A100-SXM4-80GB"}'
+    values: '130x5'
   promql_expr_test:
+  - expr: 'sum(kedify_insights_runtime_sample{signal="allocation",podUID="worker"})'
+    eval_time: 2m
+    exp_samples: [{labels: '{}', value: 2}]
+  - expr: 'sum(kedify_insights_runtime_sample{signal="single_device_capacity",workloadRevision="v1"})'
+    eval_time: 2m
+    exp_samples: [{labels: '{}', value: 16}]
+  - expr: 'kedify_insights_runtime_sample{signal="single_device_capacity"}'
+    eval_time: 2m30s
+    exp_samples: []
   - expr: 'sum(kedify_insights_runtime_sample{deviceUUID="GPU-a",signal="framebuffer_used",podUID="worker"})'
     eval_time: 2m
     exp_samples: [{labels: '{}', value: 28672}]

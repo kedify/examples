@@ -50,3 +50,22 @@ groups:
         and (time() - timestamp(vllm:request_success_total) < 60)
       )
     labels: {source: serving, signal: throughput}
+
+  # Optional for a standalone Prometheus used by live KEDR. Managed Insights
+  # receives allocation directly from the Agent's native Kubernetes inventory.
+  - record: kedify_insights_runtime_sample
+    expr: |
+      label_replace(
+        kube_pod_container_resource_limits{resource="nvidia_com_gpu",uid!="",container!=""}
+        and (time() - timestamp(kube_pod_container_resource_limits) < 60),
+        "podUID", "$1", "uid", "(.+)")
+    labels: {source: kubernetes, signal: allocation, profile: nvidia.com/gpu}
+  # Site-attested canary result and expiry share the exact same labels.
+  # Publish only after a representative one-device trial meets latency and error SLOs.
+  - record: kedify_insights_runtime_sample
+    expr: |
+      insights_single_device_capacity_requests_per_second{profile="A100-SXM4-80GB",workloadUID!="",workloadRevision!="",podUID!=""}
+      and (insights_single_device_capacity_valid_until_seconds > time())
+      and (time() - timestamp(insights_single_device_capacity_requests_per_second) < 60)
+      and (time() - timestamp(insights_single_device_capacity_valid_until_seconds) < 60)
+    labels: {source: verified-canary, signal: single_device_capacity}
