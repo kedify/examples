@@ -56,6 +56,8 @@ k delete -k batch
 
 After the first 20-item burst has drained and the Deployment has returned to zero, change only `listLength` on the fixture's ScaledObject. Use the same items, work time, floor and cap for both arms. Record the generated HPA before each burst. Prior higher replica recommendations may survive a brief idle period in the HPA stabilization window. Record `AbleToScale.reason`, `ScalingLimited.reason` and every target alongside the observations, or allow the window to expire before comparing steady-state outcomes.
 
+For a cold comparison, keep the list empty and the worker at zero Pods for longer than the effective HPA downscale stabilization window before each burst. Hold the target fixed until the list drains and the worker returns to zero. Timestamp the enqueue and sample Redis `LLEN`, the HPA target and status, and desired and ready workers every 10–15 seconds. The last positive and first zero queue reads bracket the time the final item was claimed. Processing continues after the claim.
+
 ```sh
 k patch scaledobject sizing-queue-worker --type=json -p '[{"op":"test","path":"/spec/triggers/0/metadata/listLength","value":"2"},{"op":"replace","path":"/spec/triggers/0/metadata/listLength","value":"20"}]'
 k get hpa keda-hpa-sizing-queue-worker -o yaml
