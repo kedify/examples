@@ -18,6 +18,7 @@ cases = {
     "t4-missing-history": ("gpu-t4-controls.json", "held"),
     "amd-whole": ("gpu-amd-controls.json", "observed"),
     "amd-missing-total": ("gpu-amd-controls.json", "held"),
+    "amd-partition": ("gpu-amd-controls.json", "held"),
 }
 parser.add_argument("--case", choices=cases, default="a100")
 args = parser.parse_args()
@@ -27,6 +28,9 @@ if args.case == "t4-missing-history":
     del data["representative_peak"]
 if args.case == "amd-missing-total":
     del data["devices"][0]["framebuffer_total"]
+if args.case == "amd-partition":
+    # The direct collector drops CPX device measurements but reports reachability.
+    data["devices"] = []
 gpu_resource = data.get("resource", "nvidia.com/gpu")
 ns, name = data["namespace"], data["workload"]
 ago = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)
@@ -65,6 +69,8 @@ def matrix(at):
         result.append({"metric": {**identity, "signal": signal, "source": source, **extra},
             "values": [[at - offset, str(value)] for offset in range(960, -1, -60)]})
     add("kubernetes", "allocation", data["allocation"], profile=gpu_resource)
+    if data.get("source") == "amd-device-metrics":
+        add("amd-collector", "node_reporting", 1, node="insights-step6-cpu")
     for d in data["devices"]:
         for signal in ("utilization", "framebuffer_used", "framebuffer_total", "exclusive"):
             if signal in d:
@@ -123,20 +129,25 @@ def main():
             "--no-save", "--formatter", "json", "--fileoutput", str(output)], check=True, stdout=subprocess.DEVNULL)
         finding = json.loads(output.read_text())["scans"][0]["object"]["runtimeGuidance"][0]
         print(json.dumps({"control": "synthetic", "workload": name, "finding": finding}, indent=2))
-        if finding["state"] != expected_state or finding["resourceHours"] != data["allocation"] * .25:
-            raise SystemExit(f"Expected {expected_state} and measured allocation-hours")
+        if finding["state"] != expected_state:
+            raise SystemExit(f"Expected {expected_state}")
+        if args.case in ("amd-missing-total", "amd-partition"):
+            if "resourceHours" in finding:
+                raise SystemExit("Held AMD observation unexpectedly reports physical GPU-hours")
+        elif finding.get("resourceHours") != data["allocation"] * .25:
+            raise SystemExit("Expected measured GPU-hours in the 15-minute window")
         if expected_state == "proposal" and finding.get("proposed") != 1:
             raise SystemExit("Expected the same-profile two-to-one advisory")
-        if expected_state != "proposal" and finding.get("proposed"):
+        if expected_state != "proposal" and "proposed" in finding:
             raise SystemExit("A held or observed control must not propose a new allocation")
         if expected_state == "proposal" and data["profile"] not in finding["summary"]:
             raise SystemExit("Missing same-profile canary target")
         if data.get("source") == "amd-device-metrics":
-            device = data["devices"][0]
-            measured = {r["signal"]: r["last"] for r in finding["readings"]
-                        if r["source"] == data["source"] and r["device"] == device["uuid"]
-                        and r["podUID"] == data["podUID"] and r["profile"] == data["profile"]}
-            if measured != {signal: value for signal, value in device.items() if signal != "uuid"}:
+            measured = sorted((r["device"], r["podUID"], r["profile"], r["signal"], r["last"])
+                              for r in finding["readings"] if r["source"] == data["source"])
+            expected = sorted((dev["uuid"], data["podUID"], data["profile"], signal, value)
+                              for dev in data["devices"] for signal, value in dev.items() if signal != "uuid")
+            if measured != expected:
                 raise SystemExit("Unexpected AMD attribution or readings")
 
 

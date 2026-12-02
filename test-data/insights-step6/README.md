@@ -19,7 +19,8 @@ KEDR against loopback Kubernetes and Prometheus APIs.
 | `t4` | Two Tesla T4 devices, each with 15,360 MiB capacity, same-profile one-device canary |
 | `t4-missing-history` | Held because the representative seven-day peak is missing |
 | `amd-whole` | One whole AMD device, measured activity and VRAM, 0.25 GPU-hours, observation only |
-| `amd-missing-total` | Held because total VRAM is missing |
+| `amd-missing-total` | Held with no GPU-hours because total VRAM is missing |
+| `amd-partition` | Held with no GPU-hours. The CPX partition leaves only allocation and exporter reachability |
 
 `gpu-amd-exporter.prom` contains synthetic v1.5.1 AMD Device Metrics Exporter
 samples for the `amd-whole` control. `gpu_gfx_activity` is a percentage.
@@ -38,12 +39,26 @@ application label may be absent from the pod.
 The fixture carries both identities, the raw board identifier
 in `card_model` and the bare-metal SPX/NPS1 partition labels. The normalized
 rows use `amd-device-metrics` and the workload's `amd.com/gpu` allocation.
+The Agent collects AMD device measurements through the configured trusted
+`agent.insights.gpu.amdExistingService` endpoint. KEDR can consume normalized
+AMD rows from a trusted Prometheus source selected with `--prometheus-url`.
+Physical AMD GPU-hours require complete whole-device observations for every
+allocated unit on every current worker. An allocation count or a reachable
+exporter alone leaves GPU-hours unknown. The `amd-partition` replay supplies the
+rows the Agent sends when the exporter reports CPX: `kubernetes/allocation`
+and `amd-collector/node_reporting`. It supplies no per-device rows. To exercise
+the raw exposition variant, change `gpu_compute_partition_type="spx"` to
+`gpu_compute_partition_type="cpx"` on all three gauges.
 The fixture supplies no exclusive-ownership or one-device trial attestation.
 Validate the exposition with `promtool check metrics < gpu-amd-exporter.prom`.
 [AMD exporter configuration](https://github.com/ROCm/device-metrics-exporter/blob/v1.5.1/docs/configuration/configmap.md)
 
-Real clusters must supply attributable DCGM utilization, framebuffer use and capacity for each physical UUID, verified exclusive ownership, per-worker successful throughput and queue, a representative seven-day demand peak and a separately qualified same-revision one-device trial. See the [signal and canary contract](https://github.com/kedify/recommender/tree/c158719155305305b4d2525e804afea278a34345/runtimeguidance). Missing inputs produce an observation or hold. The archived lab A100 retained roughly 28 GiB with 0% utilization. A model can stay resident between requests. That observation supplies no evidence that a smaller device can run the same workload.
+Real clusters must supply attributable DCGM utilization, framebuffer use and capacity for each physical UUID, verified exclusive ownership, per-worker successful throughput and queue, a representative seven-day demand peak and a separately qualified same-revision one-device trial. See the [signal and canary contract](https://github.com/kedify/recommender/tree/f7bd8da336c3e4448f8a477cba19f1372d08aefc/runtimeguidance). Missing inputs produce an observation or hold. The archived lab A100 retained roughly 28 GiB with 0% utilization. A model can stay resident between requests. That observation supplies no evidence that a smaller device can run the same workload.
 
 The GPU replay exercises the live command against synthetic sources. The JVM fixture produces real process and cgroup measurements.
+
+For whole NVIDIA GPU-hours, KEDR classifies the workload's live Kubernetes
+resource specification and marks eligible allocation rows. The recording rules
+leave this native-inventory marker to the reader.
 
 The GPU recording rules normalize DCGM Exporter 4.9 default gauges from ratio to percent and bytes to MiB. The vLLM 0.10.2 throughput mapping counts stop and length completions, excluding aborted requests. Use one cluster per rule group. Run `promtool test rules gpu-rules-test.yaml` here to check unit conversion, unique device ownership and successful throughput. [NVIDIA counters](https://github.com/NVIDIA/dcgm-exporter/blob/4.9.0/etc/default-counters.csv) · [vLLM metrics](https://docs.vllm.ai/en/v0.10.2/design/metrics.html)
