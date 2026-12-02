@@ -82,3 +82,64 @@ tests:
   - expr: 'kedify_insights_runtime_sample{signal="framebuffer_used"}'
     eval_time: 1m
     exp_samples: []
+
+- interval: 30s
+  input_series:
+  - series: 'insights_gpu_binding{UUID="GPU-t4",namespace="insights-step6-gpu",podUID="worker",container="app",profile="Tesla T4"}'
+    values: '1x5'
+  - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{UUID="GPU-t4",modelName="NVIDIA Tesla T4"}'
+    values: '0x5'
+  - series: 'DCGM_FI_DEV_FB_USED_BYTES{UUID="GPU-t4",modelName="NVIDIA Tesla T4"}'
+    values: '4294967296x5'
+  - series: 'DCGM_FI_DEV_FB_CAPACITY_BYTES{UUID="GPU-t4",modelName="NVIDIA Tesla T4"}'
+    values: '16106127360x5'
+  - series: 'insights_single_device_capacity_requests_per_second{namespace="insights-step6-gpu",container="app",podUID="worker",workloadUID="deploy",workloadRevision="v1",profile="Tesla T4"}'
+    values: '16x5'
+  - series: 'insights_single_device_capacity_valid_until_seconds{namespace="insights-step6-gpu",container="app",podUID="worker",workloadUID="deploy",workloadRevision="v1",profile="Tesla T4"}'
+    values: '130x5'
+  - series: 'insights_worker_seven_day_peak_requests_per_second{namespace="insights-step6-gpu",container="app",podUID="worker",workloadUID="deploy",workloadRevision="v1",profile="Tesla T4"}'
+    values: '12x5'
+  - series: 'insights_worker_history_valid_until_seconds{namespace="insights-step6-gpu",container="app",podUID="worker",workloadUID="deploy",workloadRevision="v1",profile="Tesla T4"}'
+    values: '130x5'
+  promql_expr_test:
+  - expr: 'sum(kedify_insights_runtime_sample{signal="representative_peak",workloadRevision="v1"})'
+    eval_time: 2m
+    exp_samples: [{labels: '{}', value: 12}]
+  - expr: 'kedify_insights_runtime_sample{signal="representative_peak"}'
+    eval_time: 2m30s
+    exp_samples: []
+  - expr: 'sum(kedify_insights_runtime_sample{signal="single_device_capacity",workloadRevision="v1"})'
+    eval_time: 2m
+    exp_samples: [{labels: '{}', value: 16}]
+  - expr: 'kedify_insights_runtime_sample{signal="single_device_capacity"}'
+    eval_time: 2m30s
+    exp_samples: []
+  - expr: 'sum(kedify_insights_runtime_sample{deviceUUID="GPU-t4",signal="framebuffer_used",podUID="worker"})'
+    eval_time: 2m
+    exp_samples: [{labels: '{}', value: 4096}]
+  - expr: 'sum(kedify_insights_runtime_sample{deviceUUID="GPU-t4",signal="framebuffer_total",podUID="worker"})'
+    eval_time: 2m
+    exp_samples: [{labels: '{}', value: 15360}]
+  - expr: 'sum(kedify_insights_runtime_sample{profile="Tesla T4",deviceUUID="GPU-t4",signal="utilization",podUID="worker"})'
+    eval_time: 2m
+    exp_samples: [{labels: '{}', value: 0}]
+
+- interval: 30s
+  input_series:
+  - series: 'kube_pod_container_resource_limits{namespace="insights-step6-gpu",container="app",uid="p",resource="amd_com_gpu"}'
+    values: '1x4'
+  - series: 'insights_single_device_capacity_requests_per_second{profile="AMD Instinct MI300X",workloadUID="w",workloadRevision="r",podUID="p"}'
+    values: '16x4'
+  - series: 'insights_single_device_capacity_valid_until_seconds{profile="AMD Instinct MI300X",workloadUID="w",workloadRevision="r",podUID="p"}'
+    values: '130x4'
+  - series: 'insights_worker_seven_day_peak_requests_per_second{profile="AMD Instinct MI300X",workloadUID="w",workloadRevision="r",podUID="p"}'
+    values: '12x4'
+  - series: 'insights_worker_history_valid_until_seconds{profile="AMD Instinct MI300X",workloadUID="w",workloadRevision="r",podUID="p"}'
+    values: '130x4'
+  promql_expr_test:
+  - expr: 'kedify_insights_runtime_sample{source=~"verified-canary|verified-history"}'
+    eval_time: 1m
+    exp_samples: []
+  - expr: 'sum(kedify_insights_runtime_sample{source="kubernetes",signal="allocation",profile="amd.com/gpu",podUID="p"})'
+    eval_time: 1m
+    exp_samples: [{labels: '{}', value: 1}]

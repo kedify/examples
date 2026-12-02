@@ -10,7 +10,28 @@ After twenty minutes, run KEDR with `--namespace insights-step6-jvm --runtime-gu
 
 Run `python3 gpu_kedr_replay.py /path/to/kedr` with the Step 6 KEDR build. This test serves synthetic Kubernetes inventory and Prometheus samples on loopback and runs the normal KEDR command. It needs no cluster, device or cloud spend. The control file models two exclusive A100-SXM4-80GB devices for one worker. One device is unused throughout, the worker completes ten requests per second, and the queue stays empty. The representative seven-day peak is twelve requests per second, and a qualified one-device trial sustains sixteen. The expected advisory is a two-to-one canary and 0.5 allocated GPU-hours in the measured interval.
 
-Real clusters must supply attributable DCGM utilization, framebuffer use and capacity for each physical UUID, verified exclusive ownership, per-worker successful throughput and queue, a representative seven-day demand peak and a separately qualified same-revision one-device trial. See the [signal and canary contract](https://github.com/kedify/recommender/tree/42b3f3ba002e29e5083ca88b83dd3741c90ab757/runtimeguidance). Missing inputs produce an observation or hold. The archived lab A100 retained roughly 28 GiB with 0% utilization. A model can stay resident between requests. That observation supplies no evidence that a smaller device can run the same workload.
+Select a replay with `--case`. All cases use synthetic device samples and run
+KEDR against loopback Kubernetes and Prometheus APIs.
+
+| Case | Expected finding |
+| --- | --- |
+| `a100` (default) | Two A100-SXM4-80GB devices, same-profile one-device canary |
+| `t4` | Two Tesla T4 devices, each with 15,360 MiB capacity, same-profile one-device canary |
+| `t4-missing-history` | Held because the representative seven-day peak is missing |
+| `amd-whole` | One whole AMD device, measured activity and VRAM, 0.25 GPU-hours, observation only |
+| `amd-missing-total` | Held because total VRAM is missing |
+
+`gpu-amd-exporter.prom` contains synthetic v1.5.1 AMD Device Metrics Exporter
+samples for the `amd-whole` control. `gpu_gfx_activity` is a percentage.
+`gpu_used_vram` and `gpu_total_vram` are MiB. Enable `POD_UUID` and `GPU_UUID`
+at the exporter. The fixture carries both identities, the raw board identifier
+in `card_model` and the bare-metal SPX/NPS1 partition labels. The normalized
+rows use `amd-device-metrics` and the workload's `amd.com/gpu` allocation.
+The fixture supplies no exclusive-ownership or one-device trial attestation.
+Validate the exposition with `promtool check metrics < gpu-amd-exporter.prom`.
+[AMD exporter configuration](https://github.com/ROCm/device-metrics-exporter/blob/v1.5.1/docs/configuration/configmap.md)
+
+Real clusters must supply attributable DCGM utilization, framebuffer use and capacity for each physical UUID, verified exclusive ownership, per-worker successful throughput and queue, a representative seven-day demand peak and a separately qualified same-revision one-device trial. See the [signal and canary contract](https://github.com/kedify/recommender/tree/c158719155305305b4d2525e804afea278a34345/runtimeguidance). Missing inputs produce an observation or hold. The archived lab A100 retained roughly 28 GiB with 0% utilization. A model can stay resident between requests. That observation supplies no evidence that a smaller device can run the same workload.
 
 The GPU replay exercises the live command against synthetic sources. The JVM fixture produces real process and cgroup measurements.
 

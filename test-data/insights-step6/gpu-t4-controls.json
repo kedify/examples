@@ -1,0 +1,30 @@
+{
+  "namespace": "insights-step6-gpu",
+  "workload": "insights-step6-t4",
+  "workloadUID": "w-gpu",
+  "revision": "pod-template-hash:r1",
+  "container": "app",
+  "podUID": "p-gpu",
+  "allocation": 2,
+  "profile": "Tesla T4",
+  "devices": [
+    {
+      "uuid": "GPU-t4-a",
+      "utilization": 45,
+      "framebuffer_used": 4096,
+      "framebuffer_total": 15360,
+      "exclusive": 1
+    },
+    {
+      "uuid": "GPU-t4-b",
+      "utilization": 0,
+      "framebuffer_used": 0,
+      "framebuffer_total": 15360,
+      "exclusive": 1
+    }
+  ],
+  "queue": 0,
+  "throughput": 10,
+  "representative_peak": 12,
+  "single_device_capacity": 16
+}

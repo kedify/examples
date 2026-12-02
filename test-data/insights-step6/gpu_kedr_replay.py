@@ -1,4 +1,4 @@
-"""Run live-mode KEDR on the synthetic two-A100 control using loopback APIs."""
+"""Run live-mode KEDR on the synthetic GPU controls using loopback APIs."""
 import argparse
 import datetime
 import json
@@ -10,11 +10,28 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
-data = json.loads(Path(__file__).with_name("gpu-controls.json").read_text())
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("kedr", help="Path to the KEDR executable with runtime guidance")
+cases = {
+    "a100": ("gpu-controls.json", "proposal"),
+    "t4": ("gpu-t4-controls.json", "proposal"),
+    "t4-missing-history": ("gpu-t4-controls.json", "held"),
+    "amd-whole": ("gpu-amd-controls.json", "observed"),
+    "amd-missing-total": ("gpu-amd-controls.json", "held"),
+}
+parser.add_argument("--case", choices=cases, default="a100")
+args = parser.parse_args()
+fixture, expected_state = cases[args.case]
+data = json.loads(Path(__file__).with_name(fixture).read_text())
+if args.case == "t4-missing-history":
+    del data["representative_peak"]
+if args.case == "amd-missing-total":
+    del data["devices"][0]["framebuffer_total"]
+gpu_resource = data.get("resource", "nvidia.com/gpu")
 ns, name = data["namespace"], data["workload"]
 ago = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)
 start = ago.isoformat().replace("+00:00", "Z")
-container = {"name": "app", "image": "fixture:1", "resources": {"limits": {"nvidia.com/gpu": "2", "memory": "256Mi"}, "requests": {"memory": "96Mi"}}}
+container = {"name": "app", "image": "fixture:1", "resources": {"limits": {gpu_resource: str(data["allocation"]), "memory": "256Mi"}, "requests": {"memory": "96Mi"}}}
 labels = {"app": name, "pod-template-hash": "r1"}
 spec = {"containers": [container]}
 template = {"metadata": {"labels": labels}, "spec": spec}
@@ -47,17 +64,19 @@ def matrix(at):
     def add(source, signal, value, **extra):
         result.append({"metric": {**identity, "signal": signal, "source": source, **extra},
             "values": [[at - offset, str(value)] for offset in range(960, -1, -60)]})
-    add("kubernetes", "allocation", data["allocation"], profile="nvidia.com/gpu")
+    add("kubernetes", "allocation", data["allocation"], profile=gpu_resource)
     for d in data["devices"]:
         for signal in ("utilization", "framebuffer_used", "framebuffer_total", "exclusive"):
-            add("device-inventory" if signal == "exclusive" else "dcgm", signal, d[signal],
-                deviceUUID=d["uuid"], profile=data["profile"])
+            if signal in d:
+                add("device-inventory" if signal == "exclusive" else data.get("source", "dcgm"),
+                    signal, d[signal], deviceUUID=d["uuid"], profile=data["profile"])
     for signal in ("throughput", "queue"):
-        add("serving", signal, data[signal])
-    add("verified-canary", "single_device_capacity", data["single_device_capacity"], profile=data["profile"],
-        workloadUID=data["workloadUID"], workloadRevision=data["revision"])
-    add("verified-history", "representative_peak", data["representative_peak"], profile=data["profile"],
-        workloadUID=data["workloadUID"], workloadRevision=data["revision"])
+        if signal in data:
+            add("serving", signal, data[signal])
+    for signal, source in (("single_device_capacity", "verified-canary"), ("representative_peak", "verified-history")):
+        if signal in data:
+            add(source, signal, data[signal], profile=data["profile"],
+                workloadUID=data["workloadUID"], workloadRevision=data["revision"])
     return result
 
 
@@ -92,9 +111,6 @@ class Reads(BaseHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kedr", help="Path to the KEDR executable with runtime guidance")
-    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp, ThreadingHTTPServer(("127.0.0.1", 0), Reads) as server:
         url = "http://127.0.0.1:" + str(server.server_port)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -107,8 +123,21 @@ def main():
             "--no-save", "--formatter", "json", "--fileoutput", str(output)], check=True, stdout=subprocess.DEVNULL)
         finding = json.loads(output.read_text())["scans"][0]["object"]["runtimeGuidance"][0]
         print(json.dumps({"control": "synthetic", "workload": name, "finding": finding}, indent=2))
-        if finding["state"] != "proposal" or finding["proposed"] != 1 or finding["resourceHours"] != .5:
-            raise SystemExit("Expected the two-to-one advisory and 0.5 GPU-hours")
+        if finding["state"] != expected_state or finding["resourceHours"] != data["allocation"] * .25:
+            raise SystemExit(f"Expected {expected_state} and measured allocation-hours")
+        if expected_state == "proposal" and finding.get("proposed") != 1:
+            raise SystemExit("Expected the same-profile two-to-one advisory")
+        if expected_state != "proposal" and finding.get("proposed"):
+            raise SystemExit("A held or observed control must not propose a new allocation")
+        if expected_state == "proposal" and data["profile"] not in finding["summary"]:
+            raise SystemExit("Missing same-profile canary target")
+        if data.get("source") == "amd-device-metrics":
+            device = data["devices"][0]
+            measured = {r["signal"]: r["last"] for r in finding["readings"]
+                        if r["source"] == data["source"] and r["device"] == device["uuid"]
+                        and r["podUID"] == data["podUID"] and r["profile"] == data["profile"]}
+            if measured != {signal: value for signal, value in device.items() if signal != "uuid"}:
+                raise SystemExit("Unexpected AMD attribution or readings")
 
 
 if __name__ == "__main__":

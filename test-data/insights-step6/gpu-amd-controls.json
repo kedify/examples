@@ -1,0 +1,20 @@
+{
+  "namespace": "insights-step6-gpu",
+  "workload": "insights-step6-amd",
+  "workloadUID": "w-amd",
+  "revision": "pod-template-hash:r1",
+  "container": "app",
+  "podUID": "b920f879-fe3e-4128-b6e5-5053b498e100",
+  "allocation": 1,
+  "resource": "amd.com/gpu",
+  "source": "amd-device-metrics",
+  "profile": "102-G12345-00",
+  "devices": [
+    {
+      "uuid": "3ed1686f-480f-49ac-befd-09d7988d1873",
+      "utilization": 38,
+      "framebuffer_used": 4096,
+      "framebuffer_total": 196608
+    }
+  ]
+}

@@ -56,15 +56,17 @@ groups:
   - record: kedify_insights_runtime_sample
     expr: |
       label_replace(
-        kube_pod_container_resource_limits{resource="nvidia_com_gpu",uid!="",container!=""}
-        and (time() - timestamp(kube_pod_container_resource_limits) < 60),
-        "podUID", "$1", "uid", "(.+)")
-    labels: {source: kubernetes, signal: allocation, profile: nvidia.com/gpu}
+        label_replace(
+          kube_pod_container_resource_limits{resource=~"(nvidia|amd)_com_gpu",uid!="",container!=""}
+          and (time() - timestamp(kube_pod_container_resource_limits) < 60),
+          "podUID", "$1", "uid", "(.+)"),
+        "profile", "$1.com/gpu", "resource", "(nvidia|amd)_com_gpu")
+    labels: {source: kubernetes, signal: allocation}
   # Site-attested canary result and expiry share the exact same labels.
   # Publish only after a representative one-device trial meets latency and error SLOs.
   - record: kedify_insights_runtime_sample
     expr: |
-      insights_single_device_capacity_requests_per_second{profile="A100-SXM4-80GB",workloadUID!="",workloadRevision!="",podUID!=""}
+      insights_single_device_capacity_requests_per_second{profile=~"A100-SXM4-80GB|Tesla T4",workloadUID!="",workloadRevision!="",podUID!=""}
       and (insights_single_device_capacity_valid_until_seconds > time())
       and (time() - timestamp(insights_single_device_capacity_requests_per_second) < 60)
       and (time() - timestamp(insights_single_device_capacity_valid_until_seconds) < 60)
@@ -75,7 +77,7 @@ groups:
   # The expiry and rate carry identical labels, including the current worker.
   - record: kedify_insights_runtime_sample
     expr: |
-      insights_worker_seven_day_peak_requests_per_second{profile="A100-SXM4-80GB",workloadUID!="",workloadRevision!="",podUID!=""}
+      insights_worker_seven_day_peak_requests_per_second{profile=~"A100-SXM4-80GB|Tesla T4",workloadUID!="",workloadRevision!="",podUID!=""}
       and (insights_worker_history_valid_until_seconds > time())
       and (time() - timestamp(insights_worker_seven_day_peak_requests_per_second) < 60)
       and (time() - timestamp(insights_worker_history_valid_until_seconds) < 60)
