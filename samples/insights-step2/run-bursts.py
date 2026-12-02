@@ -12,23 +12,33 @@ CONTEXT = "kedify-rightsizing-lab"
 
 
 def kubectl(*args):
-    return subprocess.check_output(
-        ["kubectl", "--kubeconfig", os.environ["KUBECONFIG"], "--context",
-         CONTEXT, "-n", NAMESPACE, *args], text=True, timeout=20
-    ).strip()
+    cmd = ["kubectl", "--kubeconfig", os.environ["KUBECONFIG"], "--context",
+           CONTEXT, "-n", NAMESPACE, *args]
+    return subprocess.check_output(cmd, text=True, timeout=20).strip()
+
+
+def read(*args):
+    for attempt in range(3):
+        try:
+            return kubectl(*args)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if attempt == 2:
+                raise
+            time.sleep(1)
 
 
 def redis(*args):
-    return kubectl("exec", "deploy/insights-step2-queue", "--", "redis-cli", "-e", "--raw", *args)
+    run = read if args[0] in ("GET", "LLEN") else kubectl
+    return run("exec", "deploy/insights-step2-queue", "--", "redis-cli", "-e", "--raw", *args)
 
 
 def observe(phase):
-    deploy = json.loads(kubectl("get", "deployment", WORKER, "-o", "json"))
-    so = json.loads(kubectl("get", "scaledobject", WORKER, "-o", "json"))
+    deploy = json.loads(read("get", "deployment", WORKER, "-o", "json"))
+    so = json.loads(read("get", "scaledobject", WORKER, "-o", "json"))
     raw_name, = so["status"]["externalMetricNames"]
     selector = "?labelSelector=scaledobject.keda.sh%2Fname%3D" + WORKER
-    raw, = json.loads(kubectl("get", "--raw", "/apis/external.metrics.k8s.io/v1beta1/namespaces/"
-                             + NAMESPACE + "/" + raw_name + selector))["items"]
+    raw, = json.loads(read("get", "--raw", "/apis/external.metrics.k8s.io/v1beta1/namespaces/"
+                          + NAMESPACE + "/" + raw_name + selector))["items"]
     record = {
         "phase": phase, "at": time.time(), "waiting": int(redis("LLEN", QUEUE)),
         "claimed": int(redis("GET", CLAIMS) or 0), "raw": raw["value"], "rawAt": raw["timestamp"],
