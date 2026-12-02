@@ -24,7 +24,12 @@ KEDR against loopback Kubernetes and Prometheus APIs.
 `gpu-amd-exporter.prom` contains synthetic v1.5.1 AMD Device Metrics Exporter
 samples for the `amd-whole` control. `gpu_gfx_activity` is a percentage.
 `gpu_used_vram` and `gpu_total_vram` are MiB. Enable `POD_UUID` and `GPU_UUID`
-at the exporter. The fixture carries both identities, the raw board identifier
+in `GPUConfig.Labels`. In v1.5.1, the exporter starts its pod watcher only if
+an `ExtraPodLabels` mapping is configured. An example in exporter ConfigMap JSON
+is `"ExtraPodLabels": {"workload_app": "app.kubernetes.io/name"}` inside `GPUConfig`.
+Grant the exporter service account `list` and `watch` on pods in its watch scope
+and confirm `pod_uuid` is populated on each sample. The application label may
+be absent on the pod. Kedify ignores `workload_app`. The fixture carries both identities, the raw board identifier
 in `card_model` and the bare-metal SPX/NPS1 partition labels. The normalized
 rows use `amd-device-metrics` and the workload's `amd.com/gpu` allocation.
 The fixture supplies no exclusive-ownership or one-device trial attestation.
