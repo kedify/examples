@@ -3,6 +3,7 @@ import argparse
 import json
 
 NS = "insights-step2-cooldown"
+HTTP = "python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89"
 REDIS = "redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
 
 
@@ -37,7 +38,7 @@ share = [dict(name="signal", mountPath="/signal")]
 items = [dict(apiVersion="v1", kind="Namespace", metadata=dict(name=NS, labels={"insights.kedify.io/scrape": "true"})),
          deployment(signal, [container("redis", REDIS, args=["redis-server", "--save", "", "--appendonly", "no"],
                     volumeMounts=share),
-                    container("http", "python:3.12-alpine", volumeMounts=share, command=["sh", "-ec",
+                    container("http", HTTP, volumeMounts=share, command=["sh", "-ec",
                         """echo '{"depth":0}' > /signal/depth; exec python -m http.server 8080 --directory /signal"""])],
                     1, [dict(name="signal", emptyDir={})]),
          resource("v1", "Service", signal, spec=dict(selector=dict(app=signal),
