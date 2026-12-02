@@ -1,4 +1,9 @@
-# ScaledObject activation review
+# ScaledObject configuration findings
+
+The [two-trigger cooldown experiment](cooldown/README.md) exercises the same ScaledObject rule with Redis and an HTTP metrics trigger. Both use controller activity and worker readiness. Replica ceiling and minimum findings identify repeated HPA constraints for review.
+
+## Redis queue activation extension
+
 
 This synthetic Redis fixture runs in the dedicated `kedify-rightsizing-lab` AKS context, in namespace `insights-step2`. One Deployment consumes each queue. The worker claims an item then sleeps for 15 seconds. The counter measures claims. Completion time is unknown.
 
