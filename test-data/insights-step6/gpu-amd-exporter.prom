@@ -1,9 +1,9 @@
-# HELP gpu_gfx_activity GPU gfx activity in percent.
+# HELP gpu_gfx_activity Graphics engine usage in Percentage (0-100)
 # TYPE gpu_gfx_activity gauge
-gpu_gfx_activity{namespace="insights-step6-gpu",pod="insights-step6-amd-worker",pod_uuid="b920f879-fe3e-4128-b6e5-5053b498e100",container="app",gpu_uuid="3ed1686f-480f-49ac-befd-09d7988d1873",card_model="102-G12345-00",card_series="AMD Instinct MI300X",deployment_mode="baremetal",gpu_partition_id="0",gpu_compute_partition_type="spx",gpu_memory_partition_type="nps1"} 38
-# HELP gpu_used_vram Used GPU VRAM in MB.
+gpu_gfx_activity{namespace="insights-step6-gpu",pod="insights-step6-amd-worker",pod_uuid="b920f879-fe3e-4128-b6e5-5053b498e100",container="app",gpu_id="0",gpu_uuid="3ed1686f-480f-49ac-befd-09d7988d1873",card_model="102-G12345-00",card_series="AMD Instinct MI300X",deployment_mode="baremetal",gpu_partition_id="0",gpu_compute_partition_type="spx",gpu_memory_partition_type="nps1"} 38
+# HELP gpu_used_vram Used VRAM memory of the GPU (in MB)
 # TYPE gpu_used_vram gauge
-gpu_used_vram{namespace="insights-step6-gpu",pod="insights-step6-amd-worker",pod_uuid="b920f879-fe3e-4128-b6e5-5053b498e100",container="app",gpu_uuid="3ed1686f-480f-49ac-befd-09d7988d1873",card_model="102-G12345-00",card_series="AMD Instinct MI300X",deployment_mode="baremetal",gpu_partition_id="0",gpu_compute_partition_type="spx",gpu_memory_partition_type="nps1"} 4096
-# HELP gpu_total_vram Total GPU VRAM in MB.
+gpu_used_vram{namespace="insights-step6-gpu",pod="insights-step6-amd-worker",pod_uuid="b920f879-fe3e-4128-b6e5-5053b498e100",container="app",gpu_id="0",gpu_uuid="3ed1686f-480f-49ac-befd-09d7988d1873",card_model="102-G12345-00",card_series="AMD Instinct MI300X",deployment_mode="baremetal",gpu_partition_id="0",gpu_compute_partition_type="spx",gpu_memory_partition_type="nps1"} 4096
+# HELP gpu_total_vram Total VRAM memory of the GPU (in MB)
 # TYPE gpu_total_vram gauge
-gpu_total_vram{namespace="insights-step6-gpu",pod="insights-step6-amd-worker",pod_uuid="b920f879-fe3e-4128-b6e5-5053b498e100",container="app",gpu_uuid="3ed1686f-480f-49ac-befd-09d7988d1873",card_model="102-G12345-00",card_series="AMD Instinct MI300X",deployment_mode="baremetal",gpu_partition_id="0",gpu_compute_partition_type="spx",gpu_memory_partition_type="nps1"} 196608
+gpu_total_vram{namespace="insights-step6-gpu",pod="insights-step6-amd-worker",pod_uuid="b920f879-fe3e-4128-b6e5-5053b498e100",container="app",gpu_id="0",gpu_uuid="3ed1686f-480f-49ac-befd-09d7988d1873",card_model="102-G12345-00",card_series="AMD Instinct MI300X",deployment_mode="baremetal",gpu_partition_id="0",gpu_compute_partition_type="spx",gpu_memory_partition_type="nps1"} 196608
