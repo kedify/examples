@@ -37,3 +37,15 @@ kedr scaling insights-step2-driver-worker -n insights-step2-driver --context ked
 ```
 
 Stop the test load with `redis DEL insights-step2-driver-items insights-step2-driver-cpu`. To remove the fixture, delete the dedicated namespace. The fixture uses the Agent's existing reads of Kubernetes objects and adds no permissions.
+
+## AKS observations
+
+Live KEDR and the saved managed review agreed on the same worker across these phases.
+
+| Phase | Queue reading / target per replica | CPU reading / target | HPA selection shown in Insights |
+| --- | --- | --- | --- |
+| Queue backlog | 188.25 / 30 | 103% / 50% | Redis, trigger 1 |
+| CPU work | 0 / 30 | 61% / 50% | CPU, trigger 2 |
+| Redis returned a type error | Unavailable / 30 | CPU still reported | Unknown |
+
+In the last phase, the HPA still named CPU and returned an empty status for its queue metric. The Agent read AKS as the existing lab Agent service account. An isolated Proxy, Mimir and managed evaluator persisted the results to PostgreSQL on a shortened schedule. After each Dashboard reload, the same review row exposed the evidence and JSON export. Its observed history showed Redis, CPU and then unknown. These measurements used the Step 2 PR builds.
