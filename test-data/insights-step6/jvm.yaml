@@ -86,7 +86,7 @@ spec:
       - name: app
         image: eclipse-temurin:21-jre@sha256:efbdac94c75eb3fb454923e1e312e3b4756a737bc2fc195b5d4d49f288c498b3
         command: [java]
-        args: [-Xms64m, -Xmx128m, -cp, "/work:/work/lib/*", Fixture]
+        args: [-XX:+UseSerialGC, -Xms64m, -Xmx128m, -cp, "/work:/work/lib/*", Fixture]
         ports: [{name: metrics, containerPort: 9404}]
         readinessProbe: {tcpSocket: {port: metrics}}
         resources:

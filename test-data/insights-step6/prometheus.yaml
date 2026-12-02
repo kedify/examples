@@ -102,7 +102,14 @@ data:
           signal: direct_used
           source: jvm-exporter
       - record: kedify_insights_runtime_sample
-        expr: max by(namespace,container,podUID) (sum by(namespace,container,podUID) (rate(jvm_gc_collection_seconds_sum{gc=~"Copy|MarkSweepCompact"}[4m]))) and on(namespace,container,podUID) (up{job="insights-step6-jvm"} == 1) and on(namespace,container,podUID) (time() - timestamp(up{job="insights-step6-jvm"}) < 30)
+        expr: |
+          max by(namespace,container,podUID) (
+            (rate(jvm_gc_collection_seconds_sum{job="insights-step6-jvm",gc="Copy"}[4m]) and (time() - timestamp(jvm_gc_collection_seconds_sum{job="insights-step6-jvm",gc="Copy"}) < 30))
+            + ignoring(gc)
+            (rate(jvm_gc_collection_seconds_sum{job="insights-step6-jvm",gc="MarkSweepCompact"}[4m]) and (time() - timestamp(jvm_gc_collection_seconds_sum{job="insights-step6-jvm",gc="MarkSweepCompact"}) < 30))
+          )
+          and on(namespace,container,podUID) (up{job="insights-step6-jvm"} == 1)
+          and on(namespace,container,podUID) (time() - timestamp(up{job="insights-step6-jvm"}) < 30)
         labels:
           signal: gc_fraction
           source: jvm-exporter

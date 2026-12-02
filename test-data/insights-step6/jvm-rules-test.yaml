@@ -1,0 +1,21 @@
+fuzzy_compare: true
+rule_files: [rules.yml]
+evaluation_interval: 10s
+tests:
+- interval: 10s
+  input_series:
+  - series: 'up{job="insights-step6-jvm",namespace="insights-step6-jvm",container="app",podUID="p"}'
+    values: '1x30'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm",container="app",podUID="p",gc="Copy"}'
+    values: '0+1x30'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm",container="app",podUID="p",gc="MarkSweepCompact"}'
+    values: '0+2x24 stale _x5'
+  promql_expr_test:
+  - expr: 'kedify_insights_runtime_sample{signal="gc_fraction"}'
+    eval_time: 4m
+    exp_samples:
+    - labels: 'kedify_insights_runtime_sample{namespace="insights-step6-jvm",container="app",podUID="p",source="jvm-exporter",signal="gc_fraction"}'
+      value: 0.3
+  - expr: 'kedify_insights_runtime_sample{signal="gc_fraction"}'
+    eval_time: 5m
+    exp_samples: []
