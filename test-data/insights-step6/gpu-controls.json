@@ -13,5 +13,6 @@
   ],
   "queue": 0,
   "throughput": 10,
+  "representative_peak": 12,
   "single_device_capacity": 16
 }

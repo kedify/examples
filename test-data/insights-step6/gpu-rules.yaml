@@ -14,22 +14,22 @@ groups:
   - record: kedify_insights_runtime_sample
     expr: |
       label_replace(
-        ((DCGM_FI_DEV_GPU_UTIL_RATIO and (time() - timestamp(DCGM_FI_DEV_GPU_UTIL_RATIO) < 60)) * 100)
-        * on(UUID) group_left(namespace,container,podUID,profile) insights_step6_gpu_binding,
+        ((label_replace(DCGM_FI_DEV_GPU_UTIL_RATIO{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA )?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_GPU_UTIL_RATIO) < 60)) * 100)
+        * on(UUID) group_left(namespace,container,podUID) insights_step6_gpu_binding,
         "deviceUUID", "$1", "UUID", "(.+)")
     labels: {source: dcgm, signal: utilization}
   - record: kedify_insights_runtime_sample
     expr: |
       label_replace(
-        ((DCGM_FI_DEV_FB_USED_BYTES and (time() - timestamp(DCGM_FI_DEV_FB_USED_BYTES) < 60)) / 1048576)
-        * on(UUID) group_left(namespace,container,podUID,profile) insights_step6_gpu_binding,
+        ((label_replace(DCGM_FI_DEV_FB_USED_BYTES{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA )?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_FB_USED_BYTES) < 60)) / 1048576)
+        * on(UUID) group_left(namespace,container,podUID) insights_step6_gpu_binding,
         "deviceUUID", "$1", "UUID", "(.+)")
     labels: {source: dcgm, signal: framebuffer_used}
   - record: kedify_insights_runtime_sample
     expr: |
       label_replace(
-        ((DCGM_FI_DEV_FB_CAPACITY_BYTES and (time() - timestamp(DCGM_FI_DEV_FB_CAPACITY_BYTES) < 60)) / 1048576)
-        * on(UUID) group_left(namespace,container,podUID,profile) insights_step6_gpu_binding,
+        ((label_replace(DCGM_FI_DEV_FB_CAPACITY_BYTES{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA )?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_FB_CAPACITY_BYTES) < 60)) / 1048576)
+        * on(UUID) group_left(namespace,container,podUID) insights_step6_gpu_binding,
         "deviceUUID", "$1", "UUID", "(.+)")
     labels: {source: dcgm, signal: framebuffer_total}
   - record: kedify_insights_runtime_sample
@@ -69,3 +69,14 @@ groups:
       and (time() - timestamp(insights_single_device_capacity_requests_per_second) < 60)
       and (time() - timestamp(insights_single_device_capacity_valid_until_seconds) < 60)
     labels: {source: verified-canary, signal: single_device_capacity}
+
+  # Attested busiest sustained rate over at least seven representative days.
+  # The provider verifies source coverage, workload revision and serving mix.
+  # The expiry and rate carry identical labels, including the current worker.
+  - record: kedify_insights_runtime_sample
+    expr: |
+      insights_worker_seven_day_peak_requests_per_second{profile="A100-SXM4-80GB",workloadUID!="",workloadRevision!="",podUID!=""}
+      and (insights_worker_history_valid_until_seconds > time())
+      and (time() - timestamp(insights_worker_seven_day_peak_requests_per_second) < 60)
+      and (time() - timestamp(insights_worker_history_valid_until_seconds) < 60)
+    labels: {source: verified-history, signal: representative_peak}

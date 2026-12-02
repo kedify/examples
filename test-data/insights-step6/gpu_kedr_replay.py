@@ -46,7 +46,7 @@ def matrix(at):
     result = []
     def add(source, signal, value, **extra):
         result.append({"metric": {**identity, "signal": signal, "source": source, **extra},
-            "values": [[at - offset, str(value)] for offset in range(900, -1, -60)]})
+            "values": [[at - offset, str(value)] for offset in range(960, -1, -60)]})
     add("kubernetes", "allocation", data["allocation"], profile="nvidia.com/gpu")
     for d in data["devices"]:
         for signal in ("utilization", "framebuffer_used", "framebuffer_total", "exclusive"):
@@ -55,6 +55,8 @@ def matrix(at):
     for signal in ("throughput", "queue"):
         add("serving", signal, data[signal])
     add("verified-canary", "single_device_capacity", data["single_device_capacity"], profile=data["profile"],
+        workloadUID=data["workloadUID"], workloadRevision=data["revision"])
+    add("verified-history", "representative_peak", data["representative_peak"], profile=data["profile"],
         workloadUID=data["workloadUID"], workloadRevision=data["revision"])
     return result
 

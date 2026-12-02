@@ -21,11 +21,19 @@ data:
         public static void main(String[] args) throws Exception {
             DefaultExports.initialize();
             Gauge used = Gauge.build("fixture_cgroup_memory_bytes", "cgroup v2 memory.current").register();
+            Gauge working = Gauge.build("fixture_cgroup_working_set_bytes", "cgroup v2 memory.current minus inactive_file").register();
             Gauge limit = Gauge.build("fixture_cgroup_limit_bytes", "cgroup v2 memory.max").register();
             new HTTPServer(9404);
             for (int i = 0; ; i++) {
                 if (i % 100 == 0) {
-                    used.set(Long.parseLong(Files.readString(Path.of("/sys/fs/cgroup/memory.current")).trim()));
+                    long current = Long.parseLong(Files.readString(Path.of("/sys/fs/cgroup/memory.current")).trim());
+                    used.set(current);
+                    for (String line : Files.readAllLines(Path.of("/sys/fs/cgroup/memory.stat"))) {
+                        if (line.startsWith("inactive_file ")) {
+                            working.set(Math.max(0, current - Long.parseLong(line.substring(14))));
+                            break;
+                        }
+                    }
                     limit.set(Long.parseLong(Files.readString(Path.of("/sys/fs/cgroup/memory.max")).trim()));
                 }
                 retained[i % retained.length] = (byte)i;
@@ -56,7 +64,7 @@ spec:
   template:
     metadata:
       labels: {app: insights-step6-jvm}
-      annotations: {insights-step6-fixture-version: "2"}
+      annotations: {insights-step6-fixture-version: "3", insights.kedify.io/jvm-container: app}
     spec:
       automountServiceAccountToken: false
       initContainers:
