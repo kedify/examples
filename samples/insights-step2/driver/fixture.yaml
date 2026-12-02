@@ -1,0 +1,86 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: insights-step2-driver
+  labels:
+    insights.kedify.io/scrape: "true"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insights-step2-driver-redis
+  namespace: insights-step2-driver
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: insights-step2-driver-redis}
+  template:
+    metadata:
+      labels: {app: insights-step2-driver-redis}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: redis
+        image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        args: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "16mb"]
+        resources:
+          requests: {cpu: 10m, memory: 24Mi}
+          limits: {cpu: 100m, memory: 48Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: insights-step2-driver-redis, namespace: insights-step2-driver}
+spec:
+  selector: {app: insights-step2-driver-redis}
+  ports: [{port: 6379, targetPort: 6379}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: insights-step2-driver-worker, namespace: insights-step2-driver}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: insights-step2-driver-worker}
+  template:
+    metadata:
+      labels: {app: insights-step2-driver-worker}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: worker
+        image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        command: [sh, -c]
+        args:
+        - |
+          while true; do
+            redis-cli -h insights-step2-driver-redis LPOP insights-step2-driver-items >/dev/null
+            if [ "$(redis-cli -h insights-step2-driver-redis GET insights-step2-driver-cpu)" = hot ]; then
+              timeout 4 sh -c 'while :; do :; done'
+            fi
+            sleep 4
+          done
+        resources:
+          requests: {cpu: 100m, memory: 12Mi}
+          limits: {cpu: 200m, memory: 24Mi}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: insights-step2-driver-worker, namespace: insights-step2-driver}
+spec:
+  scaleTargetRef: {name: insights-step2-driver-worker}
+  minReplicaCount: 1
+  maxReplicaCount: 4
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown: {stabilizationWindowSeconds: 0}
+  triggers:
+  - type: redis
+    metadata:
+      address: insights-step2-driver-redis.insights-step2-driver.svc:6379
+      listName: insights-step2-driver-items
+      listLength: "30"
+  - type: cpu
+    metricType: Utilization
+    metadata: {value: "50"}

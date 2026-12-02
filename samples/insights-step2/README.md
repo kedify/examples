@@ -1,6 +1,6 @@
 # ScaledObject configuration findings
 
-The [two-trigger cooldown experiment](cooldown/README.md) exercises the same ScaledObject rule with Redis and an HTTP metrics trigger. Both use controller activity and worker readiness. The [replica ceiling experiment](ceiling/README.md) exercises numeric external and CPU ceilings and a missing-budget hold. Replica minimum findings identify repeated HPA constraints for review.
+The [two-trigger cooldown experiment](cooldown/README.md) exercises the same ScaledObject rule with Redis and an HTTP metrics trigger. Both use controller activity and worker readiness. The [replica ceiling experiment](ceiling/README.md) exercises numeric external and CPU ceilings and a missing-budget hold. The [multi-trigger experiment](driver/README.md) shows when the generated HPA selects the queue, when it selects CPU and when a missing reading makes attribution uncertain. Replica minimum findings identify repeated HPA constraints for review.
 
 ## Redis queue activation extension
 
