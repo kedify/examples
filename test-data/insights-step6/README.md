@@ -27,9 +27,15 @@ samples for the `amd-whole` control. `gpu_gfx_activity` is a percentage.
 in `GPUConfig.Labels`. In v1.5.1, the exporter starts its pod watcher only if
 an `ExtraPodLabels` mapping is configured. An example in exporter ConfigMap JSON
 is `"ExtraPodLabels": {"workload_app": "app.kubernetes.io/name"}` inside `GPUConfig`.
-Grant the exporter service account `list` and `watch` on pods in its watch scope
-and confirm `pod_uuid` is populated on each sample. The application label may
-be absent on the pod. Kedify ignores `workload_app`. The fixture carries both identities, the raw board identifier
+Grant the AMD exporter service account `list` and `watch` on pods across all
+namespaces. The informer uses the cluster-wide pods endpoint with a
+`spec.nodeName` filter, so a single-namespace Role is insufficient. Verify
+`pod_uuid` on each attributed sample. The configured `workload_app` metric
+label is visible to other scrape consumers. Kedify ignores it, and its source
+application label may be absent from the pod.
+[AMD v1.5.1 pod informer](https://github.com/ROCm/device-metrics-exporter/blob/v1.5.1/pkg/client/k8s.go#L473-L482)
+
+The fixture carries both identities, the raw board identifier
 in `card_model` and the bare-metal SPX/NPS1 partition labels. The normalized
 rows use `amd-device-metrics` and the workload's `amd.com/gpu` allocation.
 The fixture supplies no exclusive-ownership or one-device trial attestation.
