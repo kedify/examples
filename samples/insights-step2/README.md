@@ -25,3 +25,9 @@ Each of three episodes begins with an empty queue, zero replicas and an inactive
 For managed review, use the Step 2 Agent, API and Dashboard builds. Collect at sufficient cadence to see the missed objective and the wake. At a coarser cadence, the review reports missing evidence. The hourly evaluator saves the proposal and control investigation for the workload table, per-setting review and JSON export. The control must report the unavailable raw reading even if the HPA still has status. A cluster-admin KEDR run has different permissions from the Agent.
 
 The Datadog cold-burst control compared one 20-item burst at each scaling target. Its last-claim windows were 143.5–156.6 seconds at target 2 and 287.47–300.86 seconds at target 20. Those runs motivate collecting demand and drain across repeated starts. They do not determine a new scaling target. [AKS findings](https://github.com/kedify/agent/issues/725) · [Step 2 acceptance and verification](https://github.com/kedify/dashboard-api-service/issues/73).
+
+## AKS observations
+
+On the original fixture, the managed evaluation observed a singleton waiting at least 51 seconds in three cold starts. Live KEDR measured at least 55 seconds over the same bursts. Both proposed lowering `spec.triggers[0].metadata.activationListLength` from 1 to 0. The sibling queue held because its raw metric read was denied. An independent validation worker at threshold 0 claimed a single item within 4.5, 2.6 and 3.9 seconds in three cold starts.
+
+The feature Agent collector read AKS using the lab Agent identity and sent its observations through a local Proxy and Mimir. The managed hourly task ran on a shortened test schedule and saved both outcomes to PostgreSQL. Reloading the isolated Dashboard workload table and exporting JSON returned the saved proposal and investigation. Expanding two settings made two detail requests. These observations cover the feature builds and the read-only review path.
