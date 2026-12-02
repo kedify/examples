@@ -1,6 +1,6 @@
 # Replica ceiling review
 
-The synthetic fixtures use their own namespace on the dedicated AKS lab. Two workers target an external HTTP metric and CPU utilization respectively. A third receives the same external demand and has no approved capacity ceiling. All three start with a maximum of two replicas. A one-hour load generator cycles external demand through 35, 37 and 38 units and alternates CPU request intervals between 108 and 92 milliseconds every 30 seconds. Each CPU request consumes about 12 milliseconds of CPU time.
+The synthetic fixtures use their own namespace on the dedicated AKS lab. Two workers target an external HTTP metric and CPU utilization respectively. A third receives the same external demand and has no approved capacity ceiling. All three start with a maximum of two replicas. A one-hour load generator cycles external demand through 35, 37 and 38 units and cycles the CPU request interval through 109, 98 and 89 milliseconds in one-minute steps. Each CPU request consumes about 12 milliseconds of CPU time.
 
 Set the lab kubeconfig, verify its context and create the controls. Run each KEDR observation concurrently so they see the same demand.
 
@@ -22,3 +22,9 @@ kubectl --context kedify-rightsizing-lab -n insights-step2-ceiling get hpa
 ```
 
 The five-minute decision window requires an owned, healthy HPA continuously reporting a current maximum constraint with all workers ready. Changing HPA readings must support one count within the declared ceiling. Unknown demand, an ambiguous rounded external reading and uncertain CPU coverage lead to review. The control demonstrates the hold for missing cost and capacity approval. The fixtures need the existing Kubernetes resource-metrics service for CPU. They add no RBAC.
+
+### AKS observations
+
+On the dedicated AKS lab with Kubernetes 1.36.5 and KEDA v2.21.0-3, the saved five-minute external window showed 17.5–19 units per worker against a target of 10. The recommended ceiling was four. At the same total demand the independent comparison had four ready workers, with an HPA reading of 9.25 units per worker at the spot check.
+
+The saved CPU window showed 58–69% at two ready workers against a target of 50% of a 100m request. The recommended ceiling was three. The comparison had three ready workers at 43% at the same spot check. Both comparison HPAs reported `DesiredWithinRange`. An earlier CPU run held while successive metric readings were indistinguishable for more than 90 seconds. The external control without an approved budget also held. The managed Dashboard preserved the three decisions across reload and read-only report export.
