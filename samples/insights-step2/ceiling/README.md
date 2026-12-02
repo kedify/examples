@@ -21,10 +21,12 @@ python3 fixture.py --reviewed | kubectl --context kedify-rightsizing-lab create 
 kubectl --context kedify-rightsizing-lab -n insights-step2-ceiling get hpa
 ```
 
-The five-minute decision window requires an owned, healthy HPA continuously reporting a current maximum constraint with all workers ready. Changing HPA readings must support one count within the declared ceiling. Unknown demand, an ambiguous rounded external reading and uncertain CPU coverage lead to review. The control demonstrates the hold for missing cost and capacity approval. The fixtures need the existing Kubernetes resource-metrics service for CPU. They add no RBAC.
+The five-minute decision window requires an owned, healthy HPA continuously reporting a current maximum constraint with all workers ready. Readings must move both up and down and support one count within the declared ceiling. Unknown demand, an ambiguous rounded external reading and uncertain CPU coverage lead to review. The control demonstrates the hold for missing cost and capacity approval. The fixtures need the existing Kubernetes resource-metrics service for CPU. They add no RBAC.
 
 ### AKS observations
 
 On the dedicated AKS lab with Kubernetes 1.36.5 and KEDA v2.21.0-3, the saved five-minute external window showed 17.5–19 units per worker against a target of 10. The recommended ceiling was four. At the same total demand the independent comparison had four ready workers, with an HPA reading of 9.25 units per worker at the spot check.
 
 The saved CPU window showed 58–69% at two ready workers against a target of 50% of a 100m request. The recommended ceiling was three. The comparison had three ready workers at 43% at the same spot check. Both comparison HPAs reported `DesiredWithinRange`. An earlier CPU run held while successive metric readings were indistinguishable for more than 90 seconds. The external control without an approved budget also held. The managed Dashboard preserved the three decisions across reload and read-only report export.
+
+The external case uses the default generated HPA behavior. To tear down all ceiling fixtures after review, delete the dedicated namespace with `kubectl --context kedify-rightsizing-lab delete namespace insights-step2-ceiling`.
