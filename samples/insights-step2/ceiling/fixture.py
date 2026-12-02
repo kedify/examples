@@ -24,7 +24,7 @@ def drive(host):
                 r.read()
         except OSError:
             time.sleep(2)
-        period = (.108, .092)[int(time.time() // 30) % 2]
+        period = (.109, .098, .089)[int(time.time() // 60) % 3]
         time.sleep(max(0, period - (time.monotonic() - start)))
 for host in ('insights-step2-cpu', 'insights-step2-cpu-reviewed'):
     threading.Thread(target=drive, args=(host,), daemon=True).start()
