@@ -1,64 +1,54 @@
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: orders
-data:
-  order.json: '{"id":42,"status":"shipped"}'
-  nginx.conf: |
-    worker_processes 1;
-    pid /tmp/nginx.pid;
-    events {}
-    http {
-      access_log off;
-      limit_req_zone $server_name zone=orders:1m rate=10r/s;
-      server {
-        listen 8080;
-        server_name orders;
-        add_header X-Replica $hostname always;
-        location = /ready { return 200; }
-        location = /orders/42 {
-          limit_req zone=orders burst=1 nodelay;
-          limit_req_status 429;
-          default_type application/json;
-          alias /demo/order.json;
-        }
-      }
-    }
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: orders
 spec:
-  replicas: 1
+  replicas: 2
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
-    matchLabels: {app: orders}
+    matchLabels:
+      app: orders
   template:
     metadata:
-      labels: {app: orders}
+      labels:
+        app: orders
     spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
       containers:
         - name: orders
-          image: nginx@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598
+          image: kedify-orders-example:v1
           imagePullPolicy: IfNotPresent
-          command: ["nginx", "-c", "/demo/nginx.conf", "-g", "daemon off;"]
-          ports: [{containerPort: 8080}]
+          ports:
+            - name: http
+              containerPort: 8080
           readinessProbe:
-            httpGet: {path: /ready, port: 8080}
-            periodSeconds: 1
+            httpGet:
+              path: /orders/42
+              port: http
+            periodSeconds: 2
+          env:
+            - name: QUARKUS_SHUTDOWN_TIMEOUT
+              value: 10s
           resources:
-            requests: {cpu: 50m, memory: 16Mi}
-            limits: {cpu: 250m, memory: 64Mi}
-          volumeMounts: [{name: demo, mountPath: /demo, readOnly: true}]
-      volumes:
-        - name: demo
-          configMap: {name: orders}
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: orders
 spec:
-  selector: {app: orders}
-  type: NodePort
-  ports: [{port: 80, targetPort: 8080, nodePort: 30080}]
+  selector:
+    app: orders
+  ports:
+    - port: 80
+      targetPort: http

@@ -1,33 +1,39 @@
-# Cloud-native workloads on Kubernetes
+# Build Kubernetes Workloads That Start Fast and Serve Reliably
 
-This example accompanies *Kubernetes Says Your Pods Are Ready. Can They Keep Up?* The rate-limited NGINX workload produced the startup and burst measurements in the article. The Quarkus app demonstrates how to package Java dependencies and application code in separate image layers.
+This Quarkus HTTP service returns `shipped` for `GET /orders/42`. Use it to compare image layers after a code change and to roll out that change while another replica serves traffic.
 
-## Run the measured workload
+## Build and deploy
 
-From this directory, use a Kubernetes test cluster with NodePort 30080 available. The following commands create the resources in a dedicated namespace.
-
-```sh
-kubectl create namespace workload-guide
-kubectl -n workload-guide apply -f orders.yaml
-kubectl -n workload-guide rollout status deployment/orders
-kubectl -n workload-guide port-forward service/orders 18080:80
-```
-
-In another terminal, run `curl -i http://127.0.0.1:18080/orders/42`. The response contains `{"id":42,"status":"shipped"}` and an `X-Replica` header identifying the Pod.
-
-Each replica limits the order endpoint to an average of ten requests per second, with a burst allowance of one. Excess requests return HTTP 429. To try the three-replica case, run `kubectl -n workload-guide scale deployment/orders --replicas=3`. Send burst traffic through `http://orders.workload-guide.svc.cluster.local/orders/42` from inside the cluster (with the default cluster DNS domain), or use a reachable node’s port 30080. A local port-forward selects one Pod.
-
-The [startup samples](measurements/startup.csv) give seconds from requesting a replica to each observed milestone for a cached node, an empty-cache node, and a newly provisioned worker. The [burst samples](measurements/burst.csv) record requests sent, correct replies, HTTP 429 responses and Ready replicas per second. The client opened a new connection through the Service per lookup. Demand increased from 8 to 24 lookups/s at second 4. We requested three replicas at second 10.
-
-Stop the port-forward and remove the resources with `kubectl -n workload-guide delete -f orders.yaml`. You can then remove the empty example namespace with `kubectl delete namespace workload-guide`.
-
-## Try the Quarkus image layers
-
-From this directory, build the [Quarkus application](quarkus/) and start its non-root runtime image. The build downloads Maven dependencies and the two pinned base images on the first run.
+From this directory, use Docker, k3d and kubectl. These commands create a local cluster named `workload-guide` and load the image directly onto its node.
 
 ```sh
-docker build -t kedify-orders-example ./quarkus
-docker run --rm -p 127.0.0.1:18081:8080 kedify-orders-example
+docker build -t kedify-orders-example:v1 ./quarkus
+k3d cluster create workload-guide --kubeconfig-switch-context=false
+k3d image import kedify-orders-example:v1 -c workload-guide
+kubectl --context k3d-workload-guide apply -f orders.yaml
+kubectl --context k3d-workload-guide rollout status deployment/orders
+kubectl --context k3d-workload-guide port-forward service/orders 18080:80
 ```
 
-In another terminal, run `curl --fail http://127.0.0.1:18081/orders/42`. This handler returns the text `shipped`. Change the response in [Orders.java](quarkus/src/main/java/example/Orders.java) and rebuild. Compare `docker image inspect kedify-orders-example --format '{{json .RootFS.Layers}}'` before and after the edit. The [Dockerfile](quarkus/Dockerfile) copies the libraries before the application so that an application-only change can reuse the library layer.
+In another terminal, run `curl --fail http://127.0.0.1:18080/orders/42`. The two replicas run as UID 10001. The readiness probe calls the same cheap, read-only handler. Stop the port-forward with Ctrl+C before the update below. A port-forward selects one Pod and closes when that Pod terminates.
+
+## Roll out a code change
+
+Change the response to `delivered` in [Orders.java](quarkus/src/main/java/example/Orders.java). Build a second image and compare the layer digests on the same builder.
+
+```sh
+docker build -t kedify-orders-example:v2 ./quarkus
+docker image inspect kedify-orders-example:v1 kedify-orders-example:v2 --format '{{json .RootFS.Layers}}'
+k3d image import kedify-orders-example:v2 -c workload-guide
+kubectl --context k3d-workload-guide set image deployment/orders orders=kedify-orders-example:v2
+kubectl --context k3d-workload-guide rollout status deployment/orders
+kubectl --context k3d-workload-guide port-forward service/orders 18080:80
+```
+
+The [Dockerfile](quarkus/Dockerfile) copies libraries separately so the new image can reuse the dependency layer. The [Deployment](orders.yaml) creates at most one surge Pod at a time and waits for a new replica to become Ready before removing an old one. Repeat the curl to see `delivered`. Stop the port-forward and run `k3d cluster delete workload-guide` to remove the example cluster.
+
+## Where the blog measurements came from
+
+The two charts record an earlier K3s experiment with a standalone NGINX web server. The [exact benchmark manifest](https://github.com/kedify/examples/blob/491cb9d3827f44c6d06b88478b36b7761f299201/blogs/cloud-native-workloads/orders.yaml) sets a known limit of ten requests per second per Pod. Use that revision to investigate the chart data. Use the Quarkus Deployment above to try your own rollout.
+
+The [startup samples](measurements/startup.csv) time one start each on a cached node, an empty-cache node and a new worker. The [burst samples](measurements/burst.csv) record requests sent, correct replies, HTTP 429s and Ready replicas per second. The client opened a new connection through the Service per lookup. Demand increased from 8 to 24 lookups/s at second 4. We requested three replicas at second 10.
