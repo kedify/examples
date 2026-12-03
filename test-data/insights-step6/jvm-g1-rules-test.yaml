@@ -108,10 +108,13 @@ tests:
   - series: 'up{job="insights-step6-jvm",instance="one",namespace="insights-step6-jvm-g1",container="app",podUID="q"}'
     values: '1x31'
   - series: 'up{job="insights-step6-jvm",instance="two",namespace="insights-step6-jvm-g1",container="app",podUID="q"}'
-    values: '1x31'
+    values: '1x25 0x5'
   - series: 'fixture_cgroup_limit_bytes{job="insights-step6-jvm",instance="one",namespace="insights-step6-jvm-g1",container="app",podUID="q"}'
     values: '268435456x31'
   promql_expr_test:
+  - expr: 'kedify_insights_runtime_sample'
+    eval_time: 4m
+    exp_samples: []
   - expr: 'kedify_insights_runtime_sample'
     eval_time: 5m
     exp_samples: []

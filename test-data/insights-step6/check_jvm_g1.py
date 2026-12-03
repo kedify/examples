@@ -2,6 +2,8 @@
 """Read the scoped lab workload status and one aligned Prometheus evaluation."""
 import argparse
 import json
+import re
+import time
 import subprocess
 import urllib.parse
 import urllib.request
@@ -23,11 +25,59 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def collector_values(query, identity, instant):
+    selector = f'job="insights-step6-jvm",{identity},__name__=~"jvm_gc_collection_seconds_(count|sum)"'
+    rows = query("{" + selector + "}", instant)
+    values = {name: {} for name in GC}
+    for row in rows:
+        metric = row["metric"]
+        field = "count" if metric["__name__"].endswith("_count") else "seconds"
+        require(metric["gc"] in values and field not in values[metric["gc"]], "ambiguous GC beans")
+        number = float(row["value"][1])
+        require(number >= 0 and (field != "count" or number.is_integer()), "invalid GC counter")
+        values[metric["gc"]][field] = int(number) if field == "count" else number
+    require(all(v.keys() == {"count", "seconds"} for v in values.values()), "missing GC count/sum")
+    require(any(v["count"] and v["seconds"] > 0 for v in values.values()), "waiting for a measured pause")
+    return values
+
+
+def compare_gc_log(kubectl, pod, query, identity):
+    # A pause can land between a scrape and log read. Retry against the next scrape.
+    phase_to_bean = {"Young": "G1 Young Generation", "Full": "G1 Old Generation",
+                     "Remark": "G1 Concurrent GC", "Cleanup": "G1 Concurrent GC"}
+    for attempt in range(3):
+        raw = collector_values(query, identity, datetime.now(timezone.utc))
+        log = subprocess.check_output([*kubectl, "logs", pod, "-c", "app", "--limit-bytes=1048576"], text=True)
+        require("Using G1" in log, "need the G1 log from process start")
+        pauses = {name: [] for name in GC}
+        cycles = []
+        for line in log.splitlines():
+            if match := re.search(r"GC\(\d+\) Concurrent Mark Cycle ([0-9.]+)ms$", line):
+                cycles.append(float(match[1]))
+            if " Pause " in line:
+                match = re.search(r"GC\(\d+\) Pause (\w+) .* ([0-9.]+)ms$", line)
+                require(match and match[1] in phase_to_bean, f"unmapped GC pause: {line}")
+                pauses[phase_to_bean[match[1]]].append(float(match[2]))
+        if all(len(pauses[name]) == values["count"] for name, values in raw.items()):
+            for name, values in raw.items():
+                # MXBeans truncate cumulative time to milliseconds. The GC log clock
+                # surrounds the management scope and prints milliseconds to 3 decimals.
+                delta_ms = abs(values["seconds"] * 1000 - sum(pauses[name]))
+                require(delta_ms <= 1 + 0.1 * values["count"], f"{name}: pause duration differs by {delta_ms:.3f} ms")
+            return {"beans": raw, "loggedPauseMilliseconds": {n: round(sum(v), 3) for n, v in pauses.items()},
+                    "concurrentMarkCycleMilliseconds": cycles}
+        if attempt < 2:
+            time.sleep(11)
+    raise ValueError(f"{pod}: GC log and scrape counts disagree")
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--context", required=True)
     parser.add_argument("--prometheus", required=True)
     parser.add_argument("--kubeconfig")
+    parser.add_argument("--check-pauses", action="store_true", help="compare stock counters with fixture GC logs")
     args = parser.parse_args()
     kubectl = ["kubectl", "--context", args.context, "-n", NS]
     if args.kubeconfig:
@@ -41,8 +91,8 @@ def main():
     pods = get("pods")
     timestamp = datetime.now(timezone.utc)
 
-    def query(expression):
-        params = urllib.parse.urlencode({"query": expression, "time": timestamp.timestamp()})
+    def query(expression, instant=timestamp):
+        params = urllib.parse.urlencode({"query": expression, "time": instant.timestamp()})
         url = args.prometheus.rstrip("/") + "/api/v1/query?" + params
         with urllib.request.urlopen(url, timeout=15) as response:
             result = json.load(response)
@@ -92,8 +142,6 @@ def main():
         require(len(version) == 1 and version[0]["metric"]["version"] == "21.0.13.1+2-LTS", name)
         item["version"] = version[0]["metric"]["version"]
         raw_gc = f'jvm_gc_collection_seconds_sum{{job="insights-step6-jvm",{identity}}}'
-        collectors = query(raw_gc)
-        require({r["metric"]["gc"] for r in collectors} == GC, f"{name}: unexpected GC mapping")
         observed = query(f"timestamp({raw_gc})")
         coverage = query(f"count_over_time({raw_gc}[4m])")
         item["collectorSampleTimes"] = {r["metric"]["gc"]: float(r["value"][1]) for r in observed}
@@ -102,7 +150,9 @@ def main():
                 and item["collectorSamplesInFourMinutes"].keys() == GC
                 and min(item["collectorSamplesInFourMinutes"].values()) >= 22, f"{name}: collector coverage")
         item["runtime"] = values
-        item["collectorSeconds"] = {r["metric"]["gc"]: float(r["value"][1]) for r in collectors}
+        item["collectors"] = collector_values(query, identity, timestamp)
+        if args.check_pauses:
+            item["pauseCrossCheck"] = compare_gc_log(kubectl, meta["name"], query, identity)
     print(json.dumps(report, indent=2))
 
 
