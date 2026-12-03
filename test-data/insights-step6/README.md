@@ -82,7 +82,7 @@ The fixture supplies no exclusive-ownership or one-device trial attestation.
 Validate the exposition with `promtool check metrics < gpu-amd-exporter.prom`.
 [AMD exporter configuration](https://github.com/ROCm/device-metrics-exporter/blob/v1.5.1/docs/configuration/configmap.md)
 
-Real clusters must supply attributable DCGM utilization, framebuffer use and capacity for each physical UUID, verified exclusive ownership, per-worker successful throughput and queue, a representative seven-day demand peak and a separately qualified same-revision one-device trial. See the [signal and canary contract](https://github.com/kedify/recommender/tree/f7bd8da336c3e4448f8a477cba19f1372d08aefc/runtimeguidance). Missing inputs produce an observation or hold. The archived lab A100 retained roughly 28 GiB with 0% utilization. A model can stay resident between requests. That observation supplies no evidence that a smaller device can run the same workload.
+Real clusters must supply attributable DCGM utilization, framebuffer use and capacity for each physical UUID, verified exclusive ownership, per-worker successful throughput and queue, a representative seven-day demand peak and a separately qualified same-revision one-device trial. See the [signal and canary contract](https://github.com/kedify/recommender/tree/494bfcf821dc7391ddceb01125aff6fb90d450ec/runtimeguidance). Missing inputs produce an observation or hold. The archived lab A100 retained roughly 28 GiB with 0% utilization. A model can stay resident between requests. That observation supplies no evidence that a smaller device can run the same workload.
 
 The GPU replay exercises the live command against synthetic sources. The JVM fixture produces real process and cgroup measurements.
 
