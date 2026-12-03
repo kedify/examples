@@ -38,3 +38,5 @@ On the original fixture, the managed evaluation observed a singleton waiting at 
 The feature Agent collector read AKS using the lab Agent identity and sent its observations through a local Proxy and Mimir. The managed hourly task ran on a shortened test schedule and saved both outcomes to PostgreSQL. Reloading the isolated Dashboard workload table and exporting JSON returned the saved proposal and investigation. Expanding two settings made two detail requests. These observations cover the feature builds and the read-only review path.
 
 The [two-trigger ceiling experiment](paired-ceiling/README.md) compares a measured queue with a forecast and exercises both Kedify HTTP scalers.
+
+The [HTTP traffic experiment](http-traffic/README.md) exercises the two Kedify HTTP scalers with live requests, measured completions, readiness failures and replica limits.
