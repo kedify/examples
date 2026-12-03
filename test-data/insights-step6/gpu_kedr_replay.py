@@ -54,7 +54,7 @@ def resource(kind, obj_name, uid, owner=None, **fields):
 deployment = resource("Deployment", name, data["workloadUID"],
     spec={"selector": {"matchLabels": {"app": name}}, "template": template}, status={"observedGeneration": 1})
 rs = resource("ReplicaSet", name + "-r1", "rs-gpu", deployment, spec={"template": template})
-pod = resource("Pod", name + "-worker", data["podUID"], rs, spec=spec,
+pod = resource("Pod", name + "-worker", data["podUID"], rs, spec={**spec, "nodeName": "insights-step6-worker-node"},
     status={"phase": "Running", "containerStatuses": [{"name": "app", "containerID": "containerd://fixture",
     "state": {"running": {"startedAt": start}}}]})
 objects = {"deployments": ("Deployment", [deployment]), "replicasets": ("ReplicaSet", [rs]),
@@ -70,7 +70,7 @@ def matrix(at):
             "values": [[at - offset, str(value)] for offset in range(960, -1, -60)]})
     add("kubernetes", "allocation", data["allocation"], profile=gpu_resource)
     if data.get("source") == "amd-device-metrics":
-        add("amd-collector", "node_reporting", 1, node="insights-step6-cpu")
+        add("amd-collector", "node_reporting", 1, node=pod["spec"]["nodeName"])
     for d in data["devices"]:
         for signal in ("utilization", "framebuffer_used", "framebuffer_total", "exclusive"):
             if signal in d:
@@ -99,6 +99,7 @@ class Reads(BaseHTTPRequestHandler):
             result, kind = [], "matrix"
             if "kedify_insights_runtime_sample" in q:
                 result = matrix(at)
+                self.server.runtime_input = result
             elif "vector(1)" in q:
                 kind, result = "vector", [{"metric": {}, "value": [at, "1"]}]
             body = {"status": "success", "data": {"result": result, "resultType": kind}}
@@ -131,6 +132,18 @@ def main():
         print(json.dumps({"control": "synthetic", "workload": name, "finding": finding}, indent=2))
         if finding["state"] != expected_state:
             raise SystemExit(f"Expected {expected_state}")
+        if args.case == "amd-partition":
+            # KEDR evaluates device evidence; node coverage is a managed inspector diagnostic.
+            delivered = [row for row in server.runtime_input if row["metric"]["source"] == "amd-collector"]
+            if len(delivered) != 1:
+                raise SystemExit("Missing partition exporter coverage in the response consumed by KEDR")
+            diagnostic = delivered[0]
+            labels = diagnostic["metric"]
+            if (labels["signal"], labels["node"], labels["podUID"], labels["container"]) != (
+                    "node_reporting", pod["spec"]["nodeName"], data["podUID"], "app"):
+                raise SystemExit("Incorrect partition exporter scope")
+            if not all(value == "1" for _, value in diagnostic["values"]):
+                raise SystemExit("Partition input must retain exporter reachability")
         if args.case in ("amd-missing-total", "amd-partition"):
             if "resourceHours" in finding:
                 raise SystemExit("Held AMD observation unexpectedly reports physical GPU-hours")

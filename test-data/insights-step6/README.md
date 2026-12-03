@@ -70,12 +70,12 @@ in `card_model` and the bare-metal SPX/NPS1 partition labels. The normalized
 rows use `amd-device-metrics` and the workload's `amd.com/gpu` allocation.
 The Agent collects AMD device measurements through the configured trusted
 `agent.insights.gpu.amdExistingService` endpoint. KEDR can consume normalized
-AMD rows from a trusted Prometheus source selected with `--prometheus-url`.
+AMD rows from a trusted Prometheus source selected with `--prometheus-url`. The shipped GPU rule group maps NVIDIA DCGM fields. For raw AMD gauges the Agent’s direct collector verifies Pod and whole-device identity before publishing observations.
 Physical AMD GPU-hours require complete whole-device observations for every
 allocated unit on every current worker. An allocation count or a reachable
 exporter alone leaves GPU-hours unknown. The `amd-partition` replay supplies the
 rows the Agent sends when the exporter reports CPX: `kubernetes/allocation`
-and `amd-collector/node_reporting`. It supplies no per-device rows. To exercise
+and `amd-collector/node_reporting`. The control asserts that its Prometheus response contains a reporting sample for the fixture Pod and node. Managed Insights displays node coverage. KEDR holds the finding because the device observations are absent. To exercise
 the raw exposition variant, change `gpu_compute_partition_type="spx"` to
 `gpu_compute_partition_type="cpx"` on all three gauges.
 The fixture supplies no exclusive-ownership or one-device trial attestation.

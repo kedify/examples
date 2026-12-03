@@ -1,7 +1,8 @@
 # Attach these rules only to a collector with verified physical device attribution.
 # insights_gpu_binding is a site-provided read-only device inventory gauge. One
 # series maps UUID to a current application podUID, container, namespace, and
-# normalized physical profile. A value of 1 asserts exclusive, whole-device
+# physical profile matching the DCGM model after removing the NVIDIA space/dash prefix.
+# Keep substantive model disagreements visible. A value of 1 asserts exclusive, whole-device
 # assignment. Do not generate this gauge from Pod names or allocation count.
 groups:
 - name: insights-step6-gpu
@@ -9,26 +10,29 @@ groups:
   rules:
   - record: insights_step6_gpu_binding
     expr: |
-      (insights_gpu_binding == 1 and (time() - timestamp(insights_gpu_binding) < 60))
-      and on(UUID) (count by(UUID) (insights_gpu_binding) == 1)
+      label_replace(
+        (insights_gpu_binding{UUID!="",profile!="",namespace!="",container!="",podUID!=""} == 1
+          and (time() - timestamp(insights_gpu_binding) < 60))
+        and on(UUID) (count by(UUID) (insights_gpu_binding) == 1),
+        "profile", "$1", "profile", "(?:NVIDIA[ -])?(.+)")
   - record: kedify_insights_runtime_sample
     expr: |
       label_replace(
-        ((label_replace(DCGM_FI_DEV_GPU_UTIL_RATIO{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA )?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_GPU_UTIL_RATIO) < 60)) * 100)
+        ((label_replace(DCGM_FI_DEV_GPU_UTIL_RATIO{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA[ -])?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_GPU_UTIL_RATIO) < 60)) * 100)
         * on(UUID) group_left(namespace,container,podUID) insights_step6_gpu_binding,
         "deviceUUID", "$1", "UUID", "(.+)")
     labels: {source: dcgm, signal: utilization}
   - record: kedify_insights_runtime_sample
     expr: |
       label_replace(
-        ((label_replace(DCGM_FI_DEV_FB_USED_BYTES{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA )?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_FB_USED_BYTES) < 60)) / 1048576)
+        ((label_replace(DCGM_FI_DEV_FB_USED_BYTES{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA[ -])?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_FB_USED_BYTES) < 60)) / 1048576)
         * on(UUID) group_left(namespace,container,podUID) insights_step6_gpu_binding,
         "deviceUUID", "$1", "UUID", "(.+)")
     labels: {source: dcgm, signal: framebuffer_used}
   - record: kedify_insights_runtime_sample
     expr: |
       label_replace(
-        ((label_replace(DCGM_FI_DEV_FB_CAPACITY_BYTES{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA )?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_FB_CAPACITY_BYTES) < 60)) / 1048576)
+        ((label_replace(DCGM_FI_DEV_FB_CAPACITY_BYTES{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA[ -])?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_FB_CAPACITY_BYTES) < 60)) / 1048576)
         * on(UUID) group_left(namespace,container,podUID) insights_step6_gpu_binding,
         "deviceUUID", "$1", "UUID", "(.+)")
     labels: {source: dcgm, signal: framebuffer_total}
@@ -62,6 +66,7 @@ groups:
           "podUID", "$1", "uid", "(.+)"),
         "profile", "$1.com/gpu", "resource", "(nvidia|amd)_com_gpu")
     labels: {source: kubernetes, signal: allocation}
+  # The canary and history allowlist contains only the two documented qualified profiles.
   # Site-attested canary result and expiry share the exact same labels.
   # Publish only after a representative one-device trial meets latency and error SLOs.
   - record: kedify_insights_runtime_sample
