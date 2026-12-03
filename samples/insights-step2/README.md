@@ -36,3 +36,5 @@ The Datadog cold-burst control compared one 20-item burst at each scaling target
 On the original fixture, the managed evaluation observed a singleton waiting at least 51 seconds in three cold starts. Live KEDR measured at least 55 seconds over the same bursts. Both proposed lowering `spec.triggers[0].metadata.activationListLength` from 1 to 0. The sibling queue held because its raw metric read was denied. An independent validation worker at threshold 0 claimed a single item within 4.5, 2.6 and 3.9 seconds in three cold starts.
 
 The feature Agent collector read AKS using the lab Agent identity and sent its observations through a local Proxy and Mimir. The managed hourly task ran on a shortened test schedule and saved both outcomes to PostgreSQL. Reloading the isolated Dashboard workload table and exporting JSON returned the saved proposal and investigation. Expanding two settings made two detail requests. These observations cover the feature builds and the read-only review path.
+
+The [two-trigger ceiling experiment](paired-ceiling/README.md) compares a measured queue with a forecast and exercises both Kedify HTTP scalers.
