@@ -1,0 +1,89 @@
+fuzzy_compare: true
+rule_files: [rules.yml]
+evaluation_interval: 10s
+tests:
+- interval: 10s
+  input_series:
+  - series: 'up{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p"}'
+    values: '1x35 0x5'
+  - series: 'jvm_info{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p",vendor="Eclipse Adoptium",version="21.0.13.1+2-LTS"}'
+    values: '1x41'
+  - series: 'process_start_time_seconds{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p"}'
+    values: '0x41'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p",gc="G1 Young Generation"}'
+    values: '0+1x41'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p",gc="G1 Old Generation"}'
+    values: '0+2x41'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p",gc="G1 Concurrent GC"}'
+    values: '0+3x27 _x3 93+3x10'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p",gc="Concurrent Mark Wall Time"}'
+    values: '0+10x41'
+  - series: 'fixture_cgroup_limit_bytes{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p"}'
+    values: '268435456x24 _x9'
+  - series: 'jvm_memory_bytes_max{job="other",namespace="insights-step6-jvm-g1",container="app",podUID="p",area="heap"}'
+    values: '123x41'
+  promql_expr_test:
+  - expr: 'kedify_insights_runtime_sample{signal="gc_fraction"}'
+    eval_time: 3m50s
+    exp_samples: []
+  - expr: 'kedify_insights_runtime_sample{signal="gc_fraction"}'
+    eval_time: 4m
+    exp_samples:
+    - labels: 'kedify_insights_runtime_sample{namespace="insights-step6-jvm-g1",container="app",podUID="p",source="jvm-exporter",signal="gc_fraction"}'
+      value: 0.6
+  - expr: 'kedify_insights_runtime_sample{signal="gc_fraction"}'
+    eval_time: 5m
+    exp_samples: []
+  - expr: 'kedify_insights_runtime_sample{signal="gc_fraction"}'
+    eval_time: 6m
+    exp_samples: []
+  - expr: 'kedify_insights_runtime_sample{signal="container_limit"}'
+    eval_time: 4m
+    exp_samples:
+    - labels: 'kedify_insights_runtime_sample{namespace="insights-step6-jvm-g1",container="app",podUID="p",source="cgroup",signal="container_limit"}'
+      value: 268435456
+  - expr: 'kedify_insights_runtime_sample{signal="container_limit"}'
+    eval_time: 4m30s
+    exp_samples: []
+  - expr: 'kedify_insights_runtime_sample{signal="heap_max"}'
+    eval_time: 4m
+    exp_samples: []
+- interval: 10s
+  input_series:
+  - series: 'up{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p"}'
+    values: '1x40'
+  - series: 'jvm_info{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p",vendor="Eclipse Adoptium",version="21.0.13.1+2-LTS"}'
+    values: '1x41'
+  - series: 'process_start_time_seconds{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p"}'
+    values: '0x26 270x13'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p",gc="G1 Young Generation"}'
+    values: '0+1x25 0+1x14'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p",gc="G1 Old Generation"}'
+    values: '0+2x40'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="p",gc="G1 Concurrent GC"}'
+    values: '0+3x40'
+  promql_expr_test:
+  - expr: 'kedify_insights_runtime_sample{signal="gc_fraction"}'
+    eval_time: 4m20s
+    exp_samples: []
+  - expr: 'kedify_insights_runtime_sample{signal="gc_fraction"}'
+    eval_time: 5m
+    exp_samples: []
+- interval: 10s
+  input_series:
+  - series: 'up{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="q"}'
+    values: '1x31'
+  - series: 'process_start_time_seconds{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="q"}'
+    values: '0x31'
+  - series: 'jvm_info{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="q",vendor="Eclipse Adoptium",version="unknown"}'
+    values: '1x31'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="q",gc="G1 Young Generation"}'
+    values: '0+1x31'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="q",gc="G1 Old Generation"}'
+    values: '0+2x31'
+  - series: 'jvm_gc_collection_seconds_sum{job="insights-step6-jvm",namespace="insights-step6-jvm-g1",container="app",podUID="q",gc="G1 Concurrent GC"}'
+    values: '0+3x31'
+  promql_expr_test:
+  - expr: 'kedify_insights_runtime_sample{signal="gc_fraction"}'
+    eval_time: 5m
+    exp_samples: []

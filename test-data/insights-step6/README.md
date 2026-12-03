@@ -6,6 +6,35 @@ Apply `jvm.yaml`, then `prometheus.yaml`, to the intended lab context. The fixtu
 
 After twenty minutes, run KEDR with `--namespace insights-step6-jvm --runtime-guidance` and the scoped Prometheus service URL. Review the JVM row and its runtime sources. The first five minutes of each container lifetime are excluded from steady-state guidance. The effective heap ceiling can differ from the JVM argument. To exercise connected collection, configure the Agent's federation service as `insights-step6-jvm/insights-step6-prometheus:9090`. Remove the dedicated namespace when finished.
 
+## Java 21 G1 and startup failure
+
+Render this isolated CPU-only fixture using Python 3 and PyYAML. It reuses the Serial fixture’s Java source, simpleclient 0.16.0, pinned images and scoped Prometheus Role. The three Deployments run the same exporter main class in a 256 MiB cgroup. The healthy case uses `-Xms64m -Xmx128m`. The mismatch case uses `-Xms64m -Xmx512m` with a small live heap. The startup case uses `-Xms128m -Xmx64m` and exits during HotSpot initialization before the exporter listens. Kubernetes reports repeated exit 1 and the target stays down. This is a startup configuration review; these exits provide no OOM diagnosis.
+
+```sh
+python3 jvm_g1.py > /tmp/insights-step6-jvm-g1.yaml
+kubectl --context "$LAB_CONTEXT" apply -f /tmp/insights-step6-jvm-g1.yaml
+kubectl --context "$LAB_CONTEXT" -n insights-step6-jvm-g1 port-forward svc/insights-step6-prometheus 19846:9090
+```
+
+In another shell, run the read-only check after the three workloads have started and Prometheus has at least four minutes of data. It reports current owner identities, startup history, both effective ceilings and the raw collector seconds behind the normalized GC fraction. Allow at least 20 additional minutes of uninterrupted measurements for steady-state runtime guidance. Scope KEDR to `--namespace insights-step6-jvm-g1 --runtime-guidance` and this Prometheus. The configured Agent federation Service is `insights-step6-jvm-g1/insights-step6-prometheus:9090`. Delete only this fixture namespace after both consumers finish.
+
+```sh
+python3 check_jvm_g1.py --context "$LAB_CONTEXT" --prometheus http://127.0.0.1:19846
+```
+
+The pinned Temurin 21.0.13.1+2 HotSpot exposes three GC management beans. The exporter divides their accumulated collection milliseconds by 1000. Young evacuation and full collection pauses use `G1 Young Generation` and `G1 Old Generation`. On this exact build, `G1 Concurrent GC` measures only the VM’s Remark and Cleanup stop-the-world operations. Concurrent tracing and rebuild run outside that scope. Confirm the accounting before adapting this allowlist to another JVM. [HotSpot GC management](https://github.com/openjdk/jdk21u/blob/jdk-21.0.13.1%2B2/src/hotspot/share/gc/g1/g1MonitoringSupport.cpp#L374-L393) · [Pause VM operations](https://github.com/openjdk/jdk21u/blob/jdk-21.0.13.1%2B2/src/hotspot/share/gc/g1/g1VMOperations.cpp#L165-L195) · [Concurrent marking thread](https://github.com/openjdk/jdk21u/blob/jdk-21.0.13.1%2B2/src/hotspot/share/gc/g1/g1ConcurrentMarkThread.cpp#L229-L252) · [simpleclient unit conversion](https://github.com/prometheus/client_java/blob/parent-0.16.0/simpleclient_hotspot/src/main/java/io/prometheus/client/hotspot/GarbageCollectorExports.java#L50-L60)
+
+The recording rule sums three four-minute rates in pause seconds per elapsed second. Each counter must be fresh within 30 seconds, have 22 of 24 scheduled scrapes and show zero resets. The rule also requires the verified exporter runtime version and a fresh process start time spanning the window. Each input must belong to the same up target and Pod UID. Missing heap configuration or a collector stays missing. The rules share the Serial signal names and the source labels `jvm-exporter` and `cgroup`.
+
+```sh
+rules_dir=$(mktemp -d)
+yq -r 'select(.kind == "ConfigMap" and .metadata.name == "insights-step6-prometheus").data."rules.yml"' /tmp/insights-step6-jvm-g1.yaml > "$rules_dir/rules.yml"
+cp jvm-g1-rules-test.yaml "$rules_dir/"
+(cd "$rules_dir" && promtool test rules jvm-g1-rules-test.yaml)
+```
+
+In the dedicated AKS mismatch workload, the GC log recorded one concurrent marking cycle lasting 8.738 ms. Its Remark and Cleanup pauses lasted 1.493 ms and 0.046 ms. The matching exporter bean reported two collections and 0.001 s total at millisecond precision. Four young pauses totaled 13.124 ms in the log and 0.013 s in the exporter. These were actual process measurements. Compare the raw counters in the check output with `kubectl logs deploy/insights-step6-jvm-g1-mismatch -c app` in the fixture namespace.
+
 ## GPU replay
 
 Run `python3 gpu_kedr_replay.py /path/to/kedr` with the Step 6 KEDR build. This test serves synthetic Kubernetes inventory and Prometheus samples on loopback and runs the normal KEDR command. It needs no cluster, device or cloud spend. The control file models two exclusive A100-SXM4-80GB devices for one worker. One device is unused throughout, the worker completes ten requests per second, and the queue stays empty. The representative seven-day peak is twelve requests per second, and a qualified one-device trial sustains sixteen. The expected advisory is a two-to-one canary and 0.5 allocated GPU-hours in the measured interval.
