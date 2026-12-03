@@ -37,7 +37,10 @@ groups:
         "deviceUUID", "$1", "UUID", "(.+)")
     labels: {source: dcgm, signal: framebuffer_total}
   - record: kedify_insights_runtime_sample
-    expr: label_replace(insights_step6_gpu_binding, "deviceUUID", "$1", "UUID", "(.+)")
+    expr: |
+      label_replace(insights_step6_gpu_binding, "deviceUUID", "$1", "UUID", "(.+)")
+      and on(namespace,container,podUID,deviceUUID,profile)
+      kedify_insights_runtime_sample{source="dcgm",signal="utilization"}
     labels: {source: device-inventory, signal: exclusive}
 
   # The worker scrape must attach the application Pod UID and container.
@@ -66,7 +69,9 @@ groups:
           "podUID", "$1", "uid", "(.+)"),
         "profile", "$1.com/gpu", "resource", "(nvidia|amd)_com_gpu")
     labels: {source: kubernetes, signal: allocation}
-  # The canary and history allowlist contains only the two documented qualified profiles.
+  # The site's canary and history gauges and their expiries must carry the bare
+  # qualified profile, exactly A100-SXM4-80GB or Tesla T4, without an NVIDIA prefix.
+  # Each attestation is bound to the exact profile validated by the site.
   # Site-attested canary result and expiry share the exact same labels.
   # Publish only after a representative one-device trial meets latency and error SLOs.
   - record: kedify_insights_runtime_sample

@@ -119,6 +119,7 @@ class Reads(BaseHTTPRequestHandler):
 
 def main():
     with tempfile.TemporaryDirectory() as temp, ThreadingHTTPServer(("127.0.0.1", 0), Reads) as server:
+        server.runtime_input = []
         url = "http://127.0.0.1:" + str(server.server_port)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         config = Path(temp, "config")
@@ -133,6 +134,9 @@ def main():
         if finding["state"] != expected_state:
             raise SystemExit(f"Expected {expected_state}")
         if args.case == "amd-partition":
+            missing = finding.get("missing", [])
+            if "one attributed AMD device UUID per allocated GPU" not in missing or any("invalid" in item.lower() for item in missing):
+                raise SystemExit(f"Expected a missing attributed AMD device, got {missing}")
             # KEDR evaluates device evidence; node coverage is a managed inspector diagnostic.
             delivered = [row for row in server.runtime_input if row["metric"]["source"] == "amd-collector"]
             if len(delivered) != 1:

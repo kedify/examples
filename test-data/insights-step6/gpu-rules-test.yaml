@@ -92,6 +92,9 @@ tests:
   - series: 'DCGM_FI_DEV_FB_USED_BYTES{UUID="GPU-a",modelName="NVIDIA A100-SXM4-80GB",GPU_I_ID="1"}'
     values: '1024x4'
   promql_expr_test:
+  - expr: 'kedify_insights_runtime_sample{signal="exclusive"}'
+    eval_time: 1m
+    exp_samples: []
   - expr: 'sum(kedify_insights_runtime_sample{signal="utilization",profile="L4"})'
     eval_time: 1m
     exp_samples: [{labels: '{}', value: 50}]
@@ -159,3 +162,24 @@ tests:
   - expr: 'sum(kedify_insights_runtime_sample{source="kubernetes",signal="allocation",profile="amd.com/gpu",podUID="p"})'
     eval_time: 1m
     exp_samples: [{labels: '{}', value: 1}]
+
+- interval: 30s
+  input_series:
+  - series: 'insights_gpu_binding{UUID="GPU-a",namespace="insights-step6-gpu",podUID="worker",container="app",profile="Tesla T4"}'
+    values: '1 _ _ _'
+  - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{UUID="GPU-a",modelName="NVIDIA A100-SXM4-80GB"}'
+    values: '1x3'
+  - series: 'insights_gpu_binding{UUID="GPU-b",namespace="insights-step6-gpu",container="app",profile="A100-SXM4-80GB"}'
+    values: '1x3'
+  - series: 'DCGM_FI_DEV_GPU_UTIL_RATIO{UUID="GPU-b",modelName="NVIDIA A100-SXM4-80GB"}'
+    values: '1x3'
+  promql_expr_test:
+  - expr: 'kedify_insights_runtime_sample{source="device-inventory"}'
+    eval_time: 30s
+    exp_samples: []
+  - expr: 'kedify_insights_runtime_sample{deviceUUID="GPU-b"}'
+    eval_time: 30s
+    exp_samples: []
+  - expr: 'insights_step6_gpu_binding'
+    eval_time: 1m
+    exp_samples: []
