@@ -53,10 +53,12 @@ def envoy_config():
     return Template((HERE / "envoy.yaml").read_text()).substitute(hosts=json.dumps(hosts), clusters=json.dumps(clusters))
 
 
-def worker(kind, case):
+def worker(kind, case, comparison_metric="concurrency"):
     name = PREFIX + kind + "-" + case
     mode = "requestRate" if case in ("rate", "floor", "cold") else "concurrency"
     threshold = {"rate": "4", "concurrent": "3", "floor": "100", "cold": "100", "comparison": "3"}[case]
+    if case == "comparison" and comparison_metric == "requestRate":
+        mode, threshold = "requestRate", "4"
     meta = dict(scalingMetric=mode, targetValue=threshold)
     if mode == "requestRate":
         meta.update(window="12s", granularity="1s")
@@ -86,7 +88,7 @@ def worker(kind, case):
     return [service(name), deployment(name, min(low, 1), container), owner]
 
 
-def manifests(comparison, load, seconds):
+def manifests(comparison, load, seconds, comparison_metric):
     if load:
         name = NS + ("-compare-load" if comparison else "-load")
         args = ["python", "-u", "/fixture/load.py", "--seconds", str(seconds)]
@@ -112,7 +114,7 @@ def manifests(comparison, load, seconds):
         if kind == "http" and not comparison:
             cases.append("cold")
         for case in cases:
-            items.extend(worker(kind, case))
+            items.extend(worker(kind, case, comparison_metric))
     return items
 
 
@@ -130,11 +132,16 @@ def corroborated_rates():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--comparison", action="store_true")
+    parser.add_argument("--comparison-metric", choices=["concurrency", "requestRate"],
+                        help="Set the HTTP target mode on the two comparison owners.")
     parser.add_argument("--load", action="store_true")
     parser.add_argument("--corroborate", action="store_true", help="Add measured successful throughput to the two rate owners.")
     parser.add_argument("--seconds", type=int, default=1800, choices=range(60, 3601), metavar="60-3600")
     args = parser.parse_args()
     if args.corroborate and (args.load or args.comparison):
         parser.error("--corroborate emits only the two rate owners")
-    items = corroborated_rates() if args.corroborate else manifests(args.comparison, args.load, args.seconds)
+    if args.comparison_metric and (not args.comparison or args.load):
+        parser.error("--comparison-metric applies to comparison owners")
+    items = corroborated_rates() if args.corroborate else manifests(
+        args.comparison, args.load, args.seconds, args.comparison_metric or "concurrency")
     print(json.dumps(dict(apiVersion="v1", kind="List", items=items)))
