@@ -15,7 +15,7 @@ kubectl --context k3d-workload-guide rollout status deployment/orders
 kubectl --context k3d-workload-guide port-forward service/orders 18080:80
 ```
 
-In another terminal, run `curl --fail http://127.0.0.1:18080/orders/42`. The two replicas run as UID 10001. The readiness probe calls the same cheap, read-only handler. Stop the port-forward with Ctrl+C before the update below. A port-forward selects one Pod and closes when that Pod terminates.
+In another terminal, run `curl --fail http://127.0.0.1:18080/orders/42`. The two replicas run as UID 10001 with a read-only root filesystem and a writable scratch volume at `/tmp`. The process drops Linux capabilities, disables privilege escalation, and uses the runtime’s default seccomp profile. The Pod does not mount a Kubernetes API token. The readiness probe calls the same cheap, read-only handler. Stop the port-forward with Ctrl+C before the update below. A port-forward selects one Pod and closes when that Pod terminates.
 
 ## Roll out a code change
 
