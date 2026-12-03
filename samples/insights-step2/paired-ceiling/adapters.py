@@ -32,7 +32,8 @@ def service(name, ports):
 def fixtures():
     broker_host = f"{BROKER}.{NS}.svc:9092"
     resources = [
-        dict(apiVersion="v1", kind="Namespace", metadata=dict(name=NS)),
+        dict(apiVersion="v1", kind="Namespace",
+             metadata=dict(name=NS, labels={"insights.kedify.io/scrape": "true"})),
         deployment(BROKER, "docker.redpanda.com/redpandadata/redpanda:v24.3.15", cpu="500m", memory="850Mi",
                    args=["redpanda", "start", "--mode", "dev-container", "--smp", "1", "--memory", "420M",
                          "--reserve-memory", "0M", "--kafka-addr", "0.0.0.0:9092", "--advertise-kafka-addr", broker_host]),

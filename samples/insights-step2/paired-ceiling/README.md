@@ -21,7 +21,7 @@ Wait for the generated HPA to report both metrics and two ready replicas before 
 
 ## Kafka and OTel
 
-`adapters.py` generates a second isolated namespace. It adds a single-node Kafka-compatible broker, the Kedify OTel add-on, and three workload owners that reuse the forecast above. The OTel add-on uses the namespace's default service account to initialize its standard metrics server. The fixture creates no roles or bindings.
+Apply `fixture.py` first. Its producer serves the shared demand and forecast for one hour. Run the adapter observations while that producer is active. `adapters.py` generates a second isolated namespace with a single-node Kafka-compatible broker, the Kedify OTel add-on, and three workload owners. The OTel add-on uses the namespace's default service account to initialize its standard metrics server. The fixture creates no roles or bindings.
 
 ```sh
 python3 adapters.py | kubectl --context kedify-rightsizing-lab apply -f -
@@ -30,4 +30,4 @@ kubectl --context kedify-rightsizing-lab -n insights-step2-pair-adapters exec de
 
 With idle consumers, observe the forecast-only hold. To exercise a numeric case, vary real consumer group lag between 35 and 38 records for at least six minutes. Each Kafka group has the same name as its ScaledObject. For OTel, push a varying gauge named `insights_step2_items` in the same range to the fixture's OTLP gRPC port 4317. An HPA reading of 17.5–19 units per replica at two replicas, with target 10 and matching forecast, supports four workers.
 
-For CPU comparisons, apply the output of `python3 adapters.py --mixed-cpu` in the same context after creating the adapter namespace. The `mixed` and `mixed-budget` owners run near 62% CPU against a 50% target. The measured queue leads with four workers, which exceeds the second owner's budget of three. The `forecast-cpu` owner runs near 52% CPU. A forecast-led pass with CPU as the only competitor holds because the HPA percentage can include usage inside its tolerance or omit missing Pod samples.
+For CPU comparisons, apply the output of `python3 adapters.py --mixed-cpu` after creating the adapter namespace. Each worker produces CPU demand for its first 30 minutes. Start this comparison within the first 30 minutes of the shared producer's one-hour run so the two load windows overlap. The `mixed` and `mixed-budget` owners run near 62% CPU against a 50% target. The measured queue leads with four workers, which exceeds the second owner's budget of three. The `forecast-cpu` owner runs near 52% CPU. A forecast-led pass with CPU as the only competitor holds because the HPA percentage can include usage inside its tolerance or omit missing Pod samples.
