@@ -9,7 +9,8 @@ import yaml
 HERE = Path(__file__).parent
 NAMESPACE = "insights-step6-jvm-g1"
 IDENTITY = "namespace,container,podUID"
-JOB = 'job="insights-step6-jvm"'
+TARGET = f"job,instance,{IDENTITY}"
+JOB = 'job="insights-step6-jvm",instance!=""'
 COLLECTORS = ["G1 Young Generation", "G1 Old Generation", "G1 Concurrent GC"]
 HEAPS = {
     "insights-step6-jvm-g1-healthy": ["-Xms64m", "-Xmx128m"],
@@ -49,7 +50,10 @@ def expression(signal):
     else:
         series = METRICS[signal]
         value = f"({series} and {fresh(series)})"
-    return f" and on({IDENTITY}) ".join([f"max by({IDENTITY}) ({value})", *gates])
+    qualified = f" and on({TARGET}) ".join([f"({value})", *gates])
+    # The normalized series drops instance. Reject ambiguous identities before doing so.
+    unique = f"count by({IDENTITY}) ({up}) == 1"
+    return f"max by({IDENTITY}) ({qualified}) and on({IDENTITY}) ({unique})"
 
 
 def workloads():
