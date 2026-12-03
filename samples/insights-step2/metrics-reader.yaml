@@ -1,0 +1,19 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {namespace: insights-step2, name: insights-step2-queue-metric}
+rules:
+- apiGroups: ["external.metrics.k8s.io"]
+  resources: ["s0-redis-insights-step2-items"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {namespace: insights-step2, name: insights-step2-queue-metric}
+subjects:
+- kind: ServiceAccount
+  name: kedify-agent
+  namespace: keda
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: insights-step2-queue-metric
