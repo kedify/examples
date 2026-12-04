@@ -1,0 +1,18 @@
+{
+  "namespace": "insights-step6-gpu",
+  "workload": "insights-step6-gpu",
+  "workloadUID": "w-gpu",
+  "revision": "pod-template-hash:r1",
+  "container": "app",
+  "podUID": "p-gpu",
+  "allocation": 2,
+  "profile": "A100-SXM4-80GB",
+  "devices": [
+    {"uuid": "GPU-a", "utilization": 45, "framebuffer_used": 28672, "framebuffer_total": 81920, "exclusive": 1},
+    {"uuid": "GPU-b", "utilization": 0, "framebuffer_used": 0, "framebuffer_total": 81920, "exclusive": 1}
+  ],
+  "queue": 0,
+  "throughput": 10,
+  "representative_peak": 12,
+  "single_device_capacity": 16
+}

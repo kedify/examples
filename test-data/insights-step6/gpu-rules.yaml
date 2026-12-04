@@ -1,0 +1,94 @@
+# Attach these rules only to a collector with verified physical device attribution.
+# insights_gpu_binding is a site-provided read-only device inventory gauge. One
+# series maps UUID to a current application podUID, container, namespace, and
+# physical profile matching the DCGM model after removing the NVIDIA space/dash prefix.
+# Keep substantive model disagreements visible. A value of 1 asserts exclusive, whole-device
+# assignment. Do not generate this gauge from Pod names or allocation count.
+groups:
+- name: insights-step6-gpu
+  interval: 30s
+  rules:
+  - record: insights_step6_gpu_binding
+    expr: |
+      label_replace(
+        (insights_gpu_binding{UUID!="",profile!="",namespace!="",container!="",podUID!=""} == 1
+          and (time() - timestamp(insights_gpu_binding) < 60))
+        and on(UUID) (count by(UUID) (insights_gpu_binding) == 1),
+        "profile", "$1", "profile", "(?:NVIDIA[ -])?(.+)")
+  - record: kedify_insights_runtime_sample
+    expr: |
+      label_replace(
+        ((label_replace(DCGM_FI_DEV_GPU_UTIL_RATIO{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA[ -])?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_GPU_UTIL_RATIO) < 60)) * 100)
+        * on(UUID) group_left(namespace,container,podUID) insights_step6_gpu_binding,
+        "deviceUUID", "$1", "UUID", "(.+)")
+    labels: {source: dcgm, signal: utilization}
+  - record: kedify_insights_runtime_sample
+    expr: |
+      label_replace(
+        ((label_replace(DCGM_FI_DEV_FB_USED_BYTES{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA[ -])?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_FB_USED_BYTES) < 60)) / 1048576)
+        * on(UUID) group_left(namespace,container,podUID) insights_step6_gpu_binding,
+        "deviceUUID", "$1", "UUID", "(.+)")
+    labels: {source: dcgm, signal: framebuffer_used}
+  - record: kedify_insights_runtime_sample
+    expr: |
+      label_replace(
+        ((label_replace(DCGM_FI_DEV_FB_CAPACITY_BYTES{GPU_I_ID="",modelName!=""}, "profile", "$1", "modelName", "(?:NVIDIA[ -])?(.+)") and ignoring(profile) (time() - timestamp(DCGM_FI_DEV_FB_CAPACITY_BYTES) < 60)) / 1048576)
+        * on(UUID) group_left(namespace,container,podUID) insights_step6_gpu_binding,
+        "deviceUUID", "$1", "UUID", "(.+)")
+    labels: {source: dcgm, signal: framebuffer_total}
+  - record: kedify_insights_runtime_sample
+    expr: |
+      label_replace(insights_step6_gpu_binding, "deviceUUID", "$1", "UUID", "(.+)")
+      and on(namespace,container,podUID,deviceUUID,profile)
+      kedify_insights_runtime_sample{source="dcgm",signal="utilization"}
+    labels: {source: device-inventory, signal: exclusive}
+
+  # The worker scrape must attach the application Pod UID and container.
+  # Each worker serves exactly one model. Multiple queue series hold sizing.
+  - record: kedify_insights_runtime_sample
+    expr: |
+      vllm:num_requests_waiting{podUID!="",container!=""}
+      and (time() - timestamp(vllm:num_requests_waiting) < 60)
+    labels: {source: serving, signal: queue}
+  - record: kedify_insights_runtime_sample
+    expr: |
+      sum by(namespace,container,podUID) (
+        rate(vllm:request_success_total{podUID!="",container!="",finished_reason=~"stop|length"}[2m])
+        and (time() - timestamp(vllm:request_success_total) < 60)
+      )
+    labels: {source: serving, signal: throughput}
+
+  # Optional for a standalone Prometheus used by live KEDR. Managed Insights
+  # receives allocation directly from the Agent's native Kubernetes inventory.
+  - record: kedify_insights_runtime_sample
+    expr: |
+      label_replace(
+        label_replace(
+          kube_pod_container_resource_limits{resource=~"(nvidia|amd)_com_gpu",uid!="",container!=""}
+          and (time() - timestamp(kube_pod_container_resource_limits) < 60),
+          "podUID", "$1", "uid", "(.+)"),
+        "profile", "$1.com/gpu", "resource", "(nvidia|amd)_com_gpu")
+    labels: {source: kubernetes, signal: allocation}
+  # The site's canary and history gauges and their expiries must carry the bare
+  # qualified profile, exactly A100-SXM4-80GB or Tesla T4, without an NVIDIA prefix.
+  # Each attestation is bound to the exact profile validated by the site.
+  # Site-attested canary result and expiry share the exact same labels.
+  # Publish only after a representative one-device trial meets latency and error SLOs.
+  - record: kedify_insights_runtime_sample
+    expr: |
+      insights_single_device_capacity_requests_per_second{profile=~"A100-SXM4-80GB|Tesla T4",workloadUID!="",workloadRevision!="",podUID!=""}
+      and (insights_single_device_capacity_valid_until_seconds > time())
+      and (time() - timestamp(insights_single_device_capacity_requests_per_second) < 60)
+      and (time() - timestamp(insights_single_device_capacity_valid_until_seconds) < 60)
+    labels: {source: verified-canary, signal: single_device_capacity}
+
+  # Attested busiest sustained rate over at least seven representative days.
+  # The provider verifies source coverage, workload revision and serving mix.
+  # The expiry and rate carry identical labels, including the current worker.
+  - record: kedify_insights_runtime_sample
+    expr: |
+      insights_worker_seven_day_peak_requests_per_second{profile=~"A100-SXM4-80GB|Tesla T4",workloadUID!="",workloadRevision!="",podUID!=""}
+      and (insights_worker_history_valid_until_seconds > time())
+      and (time() - timestamp(insights_worker_seven_day_peak_requests_per_second) < 60)
+      and (time() - timestamp(insights_worker_history_valid_until_seconds) < 60)
+    labels: {source: verified-history, signal: representative_peak}
