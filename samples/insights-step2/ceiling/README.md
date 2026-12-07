@@ -14,16 +14,16 @@ kedr scaling insights-step2-control --context kedify-rightsizing-lab -n insights
 
 The external target is 10 units per worker. The CPU target is 50% of a 100m request. Both owners declare `insights.kedify.io/max-safe-replicas: "4"`. This annotation records the highest replica count the workload owner approves for downstream capacity and cost. It is an input to advisory review.
 
-When the observations support four external workers and three CPU workers, create the independent comparison workloads. The controls retain their original bounds. The load generator sends the same total CPU traffic to each CPU service.
+For an independent comparison at four external workers and three CPU workers, create the independent comparison workloads. The controls retain their original bounds. The load generator sends the same total CPU traffic to each CPU service.
 
 ```sh
 python3 fixture.py --reviewed | kubectl --context kedify-rightsizing-lab create -f -
 kubectl --context kedify-rightsizing-lab -n insights-step2-ceiling get hpa
 ```
 
-The five-minute decision window requires an owned, healthy HPA continuously reporting a current maximum constraint with all workers ready. Readings must move both up and down and support one count within the declared ceiling. Unknown demand, an ambiguous rounded external reading and uncertain CPU coverage lead to review. The control demonstrates the hold for missing cost and capacity approval. The fixtures need the existing Kubernetes resource-metrics service for CPU. They add no RBAC.
+The five-minute decision window requires an owned, healthy HPA continuously reporting a current maximum constraint with all workers ready. Readings must move both up and down and support one count within the declared ceiling. Unknown demand, an ambiguous rounded external reading and uncertain CPU coverage lead to review. Both external query fixtures hold on the unknown meaning of the field. Omission of the optional limit alone permits a measured proposal. The fixtures need the existing Kubernetes resource-metrics service for CPU. They add no RBAC.
 
-### AKS observations
+### AKS observations on the earlier policy
 
 On the dedicated AKS lab with Kubernetes 1.36.5 and KEDA v2.21.0-3, the saved five-minute external window showed 17.5–19 units per worker against a target of 10. The recommended ceiling was four. At the same total demand the independent comparison had four ready workers, with an HPA reading of 9.25 units per worker at the spot check.
 

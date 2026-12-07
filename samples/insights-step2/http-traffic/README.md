@@ -4,7 +4,7 @@ The client sends real requests through the namespace's Kedify proxy and through 
 
 | Workload suffix | Traffic and configuration | Review |
 | --- | --- | --- |
-| `http-rate`, `envoy-rate` | About 14–15 successful requests/s per workload, target 4, ceiling 2, approved ceiling 4 | Investigate sustained cap pressure with HTTP as the sole trigger. Add the separate successful-throughput trigger to test a ceiling of 4. |
+| `http-rate`, `envoy-rate` | About 14–15 successful requests/s per workload, target 4, ceiling 2, approved ceiling 4 | Investigate sustained cap pressure with HTTP as the sole trigger. The additional metrics-api completion reading provides context. An opaque field cannot corroborate an HTTP winner. |
 | `http-concurrent`, `envoy-concurrent` | Ten or eleven requests held for four seconds, target 3 in flight per worker, plus CPU | Identify the trigger the HPA selected. A quiet CPU reading cannot validate an HTTP-led increase. |
 | `http-floor`, `envoy-floor` | One request/s, high target, two-replica minimum | Investigate the minimum. Lowering it requires an availability decision. An explicit scale-to-zero cooldown is redundant for either workload. |
 | `http-cold` | Minimum zero, delayed readiness, returning requests | Inspect scale-to-zero, activation and subsequent readiness. A numeric cooldown requires two comparable cold returns and a third confirming one. The Envoy scaler requires a positive minimum. |

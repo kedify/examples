@@ -78,9 +78,8 @@ def worker(kind, case, comparison_metric="concurrency", http_only=False):
                      minReplicaCount=low, maxReplicaCount=high, pollingInterval=5, cooldownPeriod=10,
                      advanced=dict(horizontalPodAutoscalerConfig=dict(behavior=dict(
                          scaleDown=dict(stabilizationWindowSeconds=0)))), triggers=triggers))
-    owner["metadata"]["annotations"] = ({"insights.kedify.io/ready-within-seconds": "5",
-                                         "insights.kedify.io/max-extra-idle-seconds": "90"} if case == "cold" else
-                                        {"insights.kedify.io/max-safe-replicas": "4"})
+    if case != "cold":
+        owner["metadata"]["annotations"] = {"insights.kedify.io/max-safe-replicas": "4"}
     container = dict(name="worker", image=PYTHON, command=["python", "/fixture/worker.py"],
                      env=[dict(name="WORKLOAD", value=name), dict(name="READY_AFTER", value="18" if case == "cold" else "0")],
                      readinessProbe=dict(httpGet=dict(path="/ready", port=8080), periodSeconds=2, failureThreshold=1),

@@ -30,8 +30,8 @@ outputs.add_argument("--floor", action="store_true", help="Emit the positive min
 outputs.add_argument("--comparison", type=int, nargs=2, metavar=("REDIS_SECONDS", "HTTP_SECONDS"),
                     help="Emit only two independent workers at the reviewed cooldowns.")
 args = parser.parse_args()
-if args.comparison and any(seconds <= 10 or seconds > 50 for seconds in args.comparison):
-    parser.error("comparison values must fit the declared 40-second extra idle budget")
+if args.comparison and any(seconds <= 10 for seconds in args.comparison):
+    parser.error("comparison values must exceed the original ten-second cooldown")
 
 signal = "insights-step2-signal"
 share = [dict(name="signal", mountPath="/signal")]
@@ -55,8 +55,6 @@ for index, (kind, metadata) in enumerate((
     owner = resource("keda.sh/v1alpha1", "ScaledObject", name, spec=dict(
         scaleTargetRef=dict(name=name), minReplicaCount=0, maxReplicaCount=2, pollingInterval=2,
         cooldownPeriod=args.comparison[index] if args.comparison else 10, triggers=[dict(type=kind, metadata=metadata)]))
-    owner["metadata"]["annotations"] = {"insights.kedify.io/ready-within-seconds": "8",
-                                       "insights.kedify.io/max-extra-idle-seconds": "40"}
     items.extend([deployment(name, [worker], 0), owner])
 if args.floor:
     name = "insights-step2-floor"

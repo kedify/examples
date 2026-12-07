@@ -1,13 +1,13 @@
 # ScaledObject configuration findings
 
-The [two-trigger cooldown experiment](cooldown/README.md) exercises the same ScaledObject rule with Redis and an HTTP metrics trigger. Both use controller activity and worker readiness. The [replica ceiling experiment](ceiling/README.md) exercises numeric external and CPU ceilings and a missing-budget hold. The [multi-trigger experiment](driver/README.md) shows when the generated HPA selects the queue, when it selects CPU and when a missing reading makes attribution uncertain. Replica minimum findings identify repeated HPA constraints for review.
+The [two-trigger cooldown experiment](cooldown/README.md) exercises the same ScaledObject rule with Redis and an HTTP metrics trigger. Both use controller activity and worker readiness. The [replica ceiling experiment](ceiling/README.md) compares a numeric CPU ceiling with opaque external metric controls. The [multi-trigger experiment](driver/README.md) shows when the generated HPA selects the queue, when it selects CPU and when a missing reading makes attribution uncertain. Replica minimum findings identify repeated HPA constraints for review.
 
 ## Redis queue activation extension
 
 
 This synthetic Redis fixture runs in the dedicated `kedify-rightsizing-lab` AKS context, in namespace `insights-step2`. One Deployment consumes each queue. The worker claims an item then sleeps for 15 seconds. The counter measures claims. Completion time is unknown.
 
-The worker starts at zero replicas. Its explicit wait objective is 30 seconds. KEDA polls every 5 seconds and activates when the raw list length exceeds one. After activation its HPA targets two waiting items per replica, with a maximum of two replicas. KEDA cooldown is 30 seconds. The HPA uses the cluster's stabilization settings.
+The worker starts at zero replicas. KEDA polls every 5 seconds and activates when the raw list length exceeds one. After activation its HPA targets two waiting items per replica, with a maximum of two replicas. KEDA cooldown is 30 seconds. The HPA uses the cluster's stabilization settings.
 
 ## Run
 
@@ -41,4 +41,4 @@ The [two-trigger ceiling experiment](paired-ceiling/README.md) compares a measur
 
 The [HTTP traffic experiment](http-traffic/README.md) exercises the two Kedify HTTP scalers with live requests, measured completions, readiness failures and replica limits.
 
-The [ready-demand experiment](ready-demand/README.md) compares RabbitMQ ready depth and an identified Prometheus total with two ambiguous signals. Older query fixtures with generated depth or OTLP gauges simulate demand. On the measured-demand policy they need a verified source contract for a numeric ceiling. When testing the HTTP completion-rate comparison, confirm the served workload and the per-worker requests/second target, then annotate the metrics-api trigger with `insights.kedify.io/demand-1: "<current ScaledObject generation>:work-per-second"`.
+The [ready-demand experiment](ready-demand/README.md) demonstrates a RabbitMQ ready-message proposal without owner annotations, a combined ready/unacknowledged control and two opaque Prometheus queries. Compare the numeric value, confidence and explanation in live KEDR and the saved review/export.

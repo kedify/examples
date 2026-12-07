@@ -79,10 +79,6 @@ def fixtures():
                            serverAddress=f"http://{PROM}.{NS}.svc:9090"))
         owner = resource("keda.sh/v1alpha1", "ScaledObject", name, spec=dict(scaleTargetRef=dict(name=name),
                          minReplicaCount=1, maxReplicaCount=2, triggers=[trigger]))
-        annotations = {"insights.kedify.io/max-safe-replicas": "3"}
-        if queue != "promhold":
-            annotations["insights.kedify.io/demand-0"] = "1:ready-items"
-        owner["metadata"]["annotations"] = annotations
         items.extend([client(name, "consume", queue), owner])
     return dict(apiVersion="v1", kind="List", items=items)
 

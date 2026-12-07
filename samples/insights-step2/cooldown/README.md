@@ -1,6 +1,6 @@
 # ScaledObject cooldown on two trigger types
 
-The fixture creates a dedicated namespace, two identical workers with a 16-second readiness delay, and Redis and HTTP metrics triggers. Both workers start at zero with a two-second poll and ten-second KEDA cooldown. The fixture declares an eight-second readiness objective after activation and an extra idle-time budget of 40 seconds per idle period.
+The fixture creates a dedicated namespace, two identical workers with a 16-second readiness delay, and Redis and HTTP metrics triggers. Both workers start at zero with a two-second poll and ten-second KEDA cooldown. The review compares repeated cold returns and reports the extra idle time a longer cooldown could incur.
 
 Run these commands from this directory with the dedicated lab kubeconfig selected. The pulse script writes finite synthetic signals inside the fixture. The observation script records only the two workers. Start the observations before the pulses.
 

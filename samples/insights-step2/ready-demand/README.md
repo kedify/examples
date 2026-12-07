@@ -1,15 +1,15 @@
 # Replica ceilings from ready work
 
-Four isolated ScaledObjects consume real messages from separate RabbitMQ queues. Each worker acknowledges one message after eight seconds. For 30 minutes the publisher replenishes each queue toward alternating depths of 26 and 28. The ready-work targets are ten items per worker. The percentage control has a target of 30. Each HPA has a cap of two. The workload owner approves a maximum of three.
+Four isolated ScaledObjects consume real messages from separate RabbitMQ queues. Each worker acknowledges one message after eight seconds. For 30 minutes the publisher replenishes each queue toward alternating depths of 26 and 28. The ready-work targets are ten items per worker. The percentage control has a target of 30. Each HPA has a cap of two. The fixtures omit the optional owner limit.
 
 | Owner suffix | HPA input | Expected review after five steady minutes at two ready workers |
 | --- | --- | --- |
 | `ready` | HTTP QueueLength with unacknowledged messages excluded | 2 → 3 |
-| `mixed` | HTTP QueueLength including unacknowledged messages | Hold even with a ready-items declaration |
-| `promready` | One Prometheus series reporting the current ready depth of its own queue | 2 → 3 |
-| `promhold` | Queue depth as a percentage of a 32-item reference, without a demand declaration | Hold |
+| `mixed` | HTTP QueueLength including unacknowledged messages | Hold because this includes assigned work |
+| `promready` | One Prometheus series reporting the current ready depth of its own queue | Hold because the scaler exposes an arbitrary query |
+| `promhold` | Queue depth as a percentage of a 32-item reference | Hold |
 
-The `ready` and `promready` owners declare that another worker can claim their waiting messages and that the configured threshold is in messages per worker. The declaration applies to generation 1 of each new ScaledObject. The negative Prometheus control exercises a changing gauge under real collection. Its values also imply three by HPA arithmetic, within the owner budget. The units withhold the number.
+Check the confidence and parallel-consumption assumption on the RabbitMQ proposal. The Prometheus series are different at the source, but neither establishes its units through the ScaledObject and generated HPA. Both remain investigations.
 
 On the dedicated lab, use a fresh namespace and create its disposable credentials once. The broker and metrics endpoints are cluster-local.
 
