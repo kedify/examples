@@ -53,7 +53,7 @@ def envoy_config():
     return Template((HERE / "envoy.yaml").read_text()).substitute(hosts=json.dumps(hosts), clusters=json.dumps(clusters))
 
 
-def worker(kind, case, comparison_metric="concurrency"):
+def worker(kind, case, comparison_metric="concurrency", http_only=False):
     name = PREFIX + kind + "-" + case
     mode = "requestRate" if case in ("rate", "floor", "cold") else "concurrency"
     threshold = {"rate": "4", "concurrent": "3", "floor": "100", "cold": "100", "comparison": "3"}[case]
@@ -68,7 +68,7 @@ def worker(kind, case, comparison_metric="concurrency"):
         meta["externalProxyMetricKey"] = name
     triggers = [dict(type="kedify-http" if kind == "http" else "kedify-envoy-http",
                      metricType="AverageValue", metadata=meta)]
-    if case in ("concurrent", "comparison"):
+    if case in ("concurrent", "comparison") and not http_only:
         triggers.append(dict(type="cpu", metricType="Utilization", metadata=dict(value="85")))
     low = 0 if case == "cold" else 2 if case == "floor" else 1
     high = 4 if case in ("floor", "comparison") else 2
@@ -88,7 +88,7 @@ def worker(kind, case, comparison_metric="concurrency"):
     return [service(name), deployment(name, min(low, 1), container), owner]
 
 
-def manifests(comparison, load, seconds, comparison_metric):
+def manifests(comparison, load, seconds, comparison_metric, http_only=False):
     if load:
         name = NS + ("-compare-load" if comparison else "-load")
         args = ["python", "-u", "/fixture/load.py", "--seconds", str(seconds)]
@@ -114,7 +114,7 @@ def manifests(comparison, load, seconds, comparison_metric):
         if kind == "http" and not comparison:
             cases.append("cold")
         for case in cases:
-            items.extend(worker(kind, case, comparison_metric))
+            items.extend(worker(kind, case, comparison_metric, http_only))
     return items
 
 
@@ -137,11 +137,14 @@ if __name__ == "__main__":
     parser.add_argument("--load", action="store_true")
     parser.add_argument("--corroborate", action="store_true", help="Add measured successful throughput to the two rate owners.")
     parser.add_argument("--seconds", type=int, default=1800, choices=range(60, 3601), metavar="60-3600")
+    parser.add_argument("--http-only", action="store_true", help="omit companion CPU triggers from the generated workload owners")
     args = parser.parse_args()
+    if args.http_only and (args.load or args.corroborate):
+        parser.error("--http-only applies to workload owners")
     if args.corroborate and (args.load or args.comparison):
         parser.error("--corroborate emits only the two rate owners")
     if args.comparison_metric and (not args.comparison or args.load):
         parser.error("--comparison-metric applies to comparison owners")
     items = corroborated_rates() if args.corroborate else manifests(
-        args.comparison, args.load, args.seconds, args.comparison_metric or "concurrency")
+        args.comparison, args.load, args.seconds, args.comparison_metric or "concurrency", args.http_only)
     print(json.dumps(dict(apiVersion="v1", kind="List", items=items)))
