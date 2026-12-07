@@ -1,6 +1,6 @@
 # Replica ceilings from ready work
 
-Four isolated ScaledObjects consume real messages from separate RabbitMQ queues. Each worker acknowledges one message after eight seconds. For 30 minutes the publisher replenishes each queue toward alternating depths of 24 and 28. The ready-work targets are ten items per worker. The percentage control has a target of 30. Each HPA has a cap of two. The workload owner approves a maximum of three.
+Four isolated ScaledObjects consume real messages from separate RabbitMQ queues. Each worker acknowledges one message after eight seconds. For 30 minutes the publisher replenishes each queue toward alternating depths of 26 and 28. The ready-work targets are ten items per worker. The percentage control has a target of 30. Each HPA has a cap of two. The workload owner approves a maximum of three.
 
 | Owner suffix | HPA input | Expected review after five steady minutes at two ready workers |
 | --- | --- | --- |

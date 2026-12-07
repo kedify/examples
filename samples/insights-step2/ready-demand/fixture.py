@@ -46,13 +46,20 @@ def client(name, role, queue=""):
                       resources=dict(requests=dict(cpu="10m", memory="20Mi")))
 
 
+def publisher():
+    name = "insights-step2-publisher"
+    pod = client(name, "publish")["spec"]["template"]
+    pod["spec"]["restartPolicy"] = "Never"
+    return resource("batch/v1", "Job", name, spec=dict(backoffLimit=1, template=pod))
+
+
 def fixtures():
     config = f'global:\n  scrape_interval: 5s\nscrape_configs:\n- job_name: queue\n  static_configs:\n  - targets: ["{EXPORTER}:8080"]\n'
     items = [
         resource("v1", "ConfigMap", "insights-step2-client", data={"client.py": Path(__file__).with_name("client.py").read_text()}),
         deployment(BROKER, RABBIT, env=[secret_ref("RABBITMQ_DEFAULT_USER", "username"), secret_ref("RABBITMQ_DEFAULT_PASS", "password")],
                    readinessProbe=dict(tcpSocket=dict(port=15672), periodSeconds=4), resources=dict(requests=dict(cpu="100m", memory="256Mi"))),
-        service(BROKER, [5672, 15672]), client("insights-step2-publisher", "publish"),
+        service(BROKER, [5672, 15672]), publisher(),
         client(EXPORTER, "export"), service(EXPORTER, [8080]),
         resource("v1", "ConfigMap", PROM, data={"prometheus.yml": config}),
         deployment(PROM, PROMETHEUS, args=["--config.file=/cfg/prometheus.yml", "--storage.tsdb.path=/prometheus",

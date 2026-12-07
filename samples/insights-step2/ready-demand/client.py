@@ -38,13 +38,12 @@ class Metrics(BaseHTTPRequestHandler):
 if role == "publish":
     end = time.monotonic() + 1800
     while time.monotonic() < end:
-        goal = 28 if int(time.time() // 25) % 2 else 24
+        goal = 28 if int(time.time() // 25) % 2 else 26
         for queue in queues:
             for _ in range(max(0, goal - depth(queue))):
                 channel.basic_publish("", queue, b"work")
         connection.sleep(2)
     connection.close()
-    time.sleep(86400)
 elif role == "export":
     HTTPServer(("", 8080), Metrics).serve_forever()
 else:
