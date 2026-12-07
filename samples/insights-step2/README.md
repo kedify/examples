@@ -40,3 +40,5 @@ The feature Agent collector read AKS using the lab Agent identity and sent its o
 The [two-trigger ceiling experiment](paired-ceiling/README.md) compares a measured queue with a forecast and exercises both Kedify HTTP scalers.
 
 The [HTTP traffic experiment](http-traffic/README.md) exercises the two Kedify HTTP scalers with live requests, measured completions, readiness failures and replica limits.
+
+The [ready-demand experiment](ready-demand/README.md) compares RabbitMQ ready depth and an identified Prometheus total with two ambiguous signals. Older query fixtures with generated depth or OTLP gauges simulate demand. On the measured-demand policy they need a verified source contract for a numeric ceiling. When testing the HTTP completion-rate comparison, confirm the served workload and the per-worker requests/second target, then annotate the metrics-api trigger with `insights.kedify.io/demand-1: "<current ScaledObject generation>:work-per-second"`.
