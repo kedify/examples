@@ -59,6 +59,8 @@ def worker(kind, case, comparison_metric="concurrency", http_only=False):
     threshold = {"rate": "4", "concurrent": "3", "floor": "100", "cold": "100", "comparison": "3"}[case]
     if case == "comparison" and comparison_metric == "requestRate":
         mode, threshold = "requestRate", "4"
+    if http_only and kind == "http" and case == "concurrent":
+        threshold = "4"
     meta = dict(scalingMetric=mode, targetValue=threshold)
     if mode == "requestRate":
         meta.update(window="12s", granularity="1s")

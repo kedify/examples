@@ -7,8 +7,9 @@ Run these commands from this directory with the dedicated lab kubeconfig selecte
 ```sh
 python3 fixture.py | kubectl --context kedify-rightsizing-lab create -f -
 kubectl --context kedify-rightsizing-lab -n insights-step2-cooldown rollout status deployment/insights-step2-signal
-python3 observe.py --kubeconfig "$KUBECONFIG" --seconds 375 > baseline.jsonl &
-kubectl --context kedify-rightsizing-lab -n insights-step2-cooldown exec -i deployment/insights-step2-signal -c redis -- sh -s < pulses.sh
+python3 observe.py --kubeconfig "$KUBECONFIG" --seconds 450 > observations.jsonl &
+kubectl --context kedify-rightsizing-lab -n insights-step2-cooldown exec -i deployment/insights-step2-signal -c redis -- sh -s < pulses.sh | tee pulses.log
+wait
 ```
 
 A 34-second active pulse alternates with 26–28 quiet seconds. During a separate run, start live `kedr scaling` for each owner with `--observe 7m --interval 5s`. Compare its findings with the saved managed results. For a live intervention test, use `python3 fixture.py --comparison REDIS_SECONDS HTTP_SECONDS` with the two saved values and create the emitted resources. The new workers run alongside both controls on identical pulses. Start collection before the first pulse with all four workers at zero. Count ready workers at each returning pulse, time to first readiness, and whether both eventually return to zero. The first pulse after a long idle period still needs a cold start.
