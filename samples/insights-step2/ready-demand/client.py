@@ -11,7 +11,8 @@ params = pika.ConnectionParameters(
     "insights-step2-broker",
     credentials=pika.PlainCredentials(os.environ["LOGIN"], os.environ["PASS"]),
     connection_attempts=30,
-    retry_delay=2,
+    # Give a cold broker time to start before the finite publisher Job retries.
+    retry_delay=20 if role == "publish" else 2,
 )
 connection = pika.BlockingConnection(params)
 channel = connection.channel()
