@@ -15,7 +15,7 @@ Set `KUBECONFIG` to the lab kubeconfig, confirm its current context and create t
 
 ```sh
 kubectl config current-context
-kubectl --context kedify-rightsizing-lab apply -f manifest.yaml -f control.yaml -f metrics-reader.yaml
+kubectl --context kedify-rightsizing-lab create -f manifest.yaml -f control.yaml -f metrics-reader.yaml
 ```
 
 With the Step 2 KEDR build, start the live observation first. In a separate terminal, run the load driver. Give the readers at least one cold observation before submitting work.

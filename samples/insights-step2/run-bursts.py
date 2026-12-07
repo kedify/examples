@@ -1,6 +1,5 @@
 """Generate three bounded singleton and recovery episodes in the isolated AKS fixture."""
 import json
-import os
 import subprocess
 import time
 
@@ -12,19 +11,18 @@ CONTEXT = "kedify-rightsizing-lab"
 
 
 def kubectl(*args):
-    cmd = ["kubectl", "--kubeconfig", os.environ["KUBECONFIG"], "--context",
+    cmd = ["kubectl", "--context",
            CONTEXT, "-n", NAMESPACE, *args]
     return subprocess.check_output(cmd, text=True, timeout=20).strip()
 
 
 def read(*args):
-    for attempt in range(3):
+    for _ in range(2):
         try:
             return kubectl(*args)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            if attempt == 2:
-                raise
             time.sleep(1)
+    return kubectl(*args)
 
 
 def redis(*args):
@@ -54,10 +52,16 @@ def observe(phase):
 
 def wait_for_cold(phase):
     end = time.monotonic() + 180
+    cold_since = None
     while time.monotonic() < end:
         state = observe(phase)
         if state["waiting"] == state["desired"] == state["replicas"] == 0 and state["active"] == "False":
-            return state
+            if cold_since is None:
+                cold_since = time.monotonic()
+            if time.monotonic() - cold_since >= 6:
+                return state
+        else:
+            cold_since = None
         time.sleep(4)
     raise RuntimeError("cold reset timed out")
 

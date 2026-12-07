@@ -82,7 +82,7 @@ for label in (("external", "cpu") if args.reviewed else ("external", "cpu", "con
         scaleTargetRef=dict(name=name), minReplicaCount=1, maxReplicaCount=maximum, pollingInterval=5,
         advanced=dict(horizontalPodAutoscalerConfig=dict(behavior=dict(scaleDown=dict(stabilizationWindowSeconds=0)))),
         triggers=[trigger]))
-    if label == "external":
+    if label in ("external", "control"):
         del owner["spec"]["advanced"]
     if label != "control":
         owner["metadata"]["annotations"] = {"insights.kedify.io/max-safe-replicas": "4"}

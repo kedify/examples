@@ -42,14 +42,13 @@ class RateHandler(BaseHTTPRequestHandler):
 def request(kind, case, path):
     name = PREFIX + kind + "-" + case
     conn = http.client.HTTPConnection(PROXY[kind], 8080, timeout=50)
-    result = "error"
     try:
         conn.request("GET", path, headers={"Host": name + ".test"})
         response = conn.getresponse()
         body = response.read(256)
         result = "ok" if response.status == 200 and body == name.encode() else f"unexpected-{response.status}"
     except (OSError, http.client.HTTPException):
-        pass
+        result = "error"
     finally:
         conn.close()
         with lock:

@@ -7,7 +7,7 @@ import time
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--kubeconfig", required=True)
-parser.add_argument("--seconds", type=int, default=365)
+parser.add_argument("--seconds", type=int, default=420)
 args = parser.parse_args()
 kubectl = ["kubectl", "--kubeconfig", args.kubeconfig, "--context", "kedify-rightsizing-lab",
            "-n", "insights-step2-cooldown", "get", "deploy,so", "-o", "json", "--request-timeout=5s"]
