@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sizing-oom-pair
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sizing-oom-pair
+  template:
+    metadata:
+      labels:
+        app: sizing-oom-pair
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: worker
+          image: python@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+          command: [python, -u, -c]
+          args:
+            - |
+              import time
+
+              time.sleep(20)
+              payload = bytearray(64 * 1024 * 1024)
+              for i in range(0, len(payload), 4096):
+                  payload[i] = 1
+              print("64 MiB retained", flush=True)
+              while True:
+                  time.sleep(30)
+          resources:
+            requests: {cpu: 5m, memory: 32Mi}
+            limits: {cpu: 100m, memory: 48Mi}
