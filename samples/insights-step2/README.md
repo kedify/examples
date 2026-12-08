@@ -41,3 +41,5 @@ The [two-trigger ceiling experiment](paired-ceiling/README.md) compares a measur
 The [HTTP traffic experiment](http-traffic/README.md) exercises the two Kedify HTTP scalers with live requests, measured completions, readiness failures and replica limits.
 
 The [ready-demand experiment](ready-demand/README.md) demonstrates a RabbitMQ ready-message proposal without owner annotations, a combined ready/unacknowledged control and two opaque Prometheus queries. Compare the numeric value, confidence and explanation in live KEDR and the saved review/export.
+
+Compare cold returns, warm-worker cost and one-step CPU floor reductions in the [replica minimum fixture](minimum/README.md).
