@@ -67,9 +67,6 @@ kind: ScaledObject
 metadata:
   namespace: insights-step2
   name: insights-step2-worker
-  annotations:
-    insights.kedify.io/queue-consumer: "exclusive"
-    insights.kedify.io/queue-wait-seconds: "30"
 spec:
   scaleTargetRef: {name: insights-step2-worker}
   minReplicaCount: 0

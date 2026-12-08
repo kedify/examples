@@ -1,13 +1,12 @@
 # ScaledObject configuration findings
 
-The [two-trigger cooldown experiment](cooldown/README.md) exercises the same ScaledObject rule with Redis and an HTTP metrics trigger. Both use controller activity and worker readiness. The [replica ceiling experiment](ceiling/README.md) exercises numeric external and CPU ceilings and a missing-budget hold. The [multi-trigger experiment](driver/README.md) shows when the generated HPA selects the queue, when it selects CPU and when a missing reading makes attribution uncertain. Replica minimum findings identify repeated HPA constraints for review.
+The [two-trigger cooldown experiment](cooldown/README.md) exercises the same ScaledObject rule with Redis and an HTTP metrics trigger. Both use controller activity and worker readiness. The [replica ceiling experiment](ceiling/README.md) compares a numeric CPU ceiling with opaque external metric controls. The [multi-trigger experiment](driver/README.md) shows when the generated HPA selects the queue, when it selects CPU and when a missing reading makes attribution uncertain. Replica minimum findings identify repeated HPA constraints for review.
 
 ## Redis queue activation extension
 
-
 This synthetic Redis fixture runs in the dedicated `kedify-rightsizing-lab` AKS context, in namespace `insights-step2`. One Deployment consumes each queue. The worker claims an item then sleeps for 15 seconds. The counter measures claims. Completion time is unknown.
 
-The worker starts at zero replicas. Its explicit wait objective is 30 seconds. KEDA polls every 5 seconds and activates when the raw list length exceeds one. After activation its HPA targets two waiting items per replica, with a maximum of two replicas. KEDA cooldown is 30 seconds. The HPA uses the cluster's stabilization settings.
+The worker starts at zero replicas. KEDA polls every 5 seconds and activates when the raw list length exceeds one. After activation its HPA targets two waiting items per replica, with a maximum of two replicas. KEDA cooldown is 30 seconds. The HPA uses the cluster's stabilization settings.
 
 ## Run
 
@@ -27,7 +26,7 @@ python3 run-bursts.py
 
 Each of three episodes begins with an empty queue, zero replicas and an inactive scaler. The driver enqueues one item, observes it for at least 60 seconds, adds three more items and waits for four claims and a cold reset. Review the raw backlog, readiness and source times together. The bounded proposal lowers `spec.triggers[0].metadata.activationListLength` from `1` to `0` only after two qualifying episodes. More singleton arrivals can then start workers. The scenario leaves the running ScaledObject at the original threshold.
 
-For managed review, use the Step 2 Agent, API and Dashboard builds. Collect at sufficient cadence to see the missed objective and the wake. At a coarser cadence, the review reports missing evidence. The hourly evaluator saves the proposal and control investigation for the workload table, per-setting review and JSON export. The control must report the unavailable raw reading even if the HPA still has status. A cluster-admin KEDR run has different permissions from the Agent.
+For managed review, use the Step 2 Agent, API and Dashboard builds. Collect often enough to observe the singleton wait, worker readiness and queue drain. At a coarser cadence, the review reports missing evidence. The hourly evaluator saves the proposal and control investigation for the workload table, per-setting review and JSON export. The control must report the unavailable raw reading even if the HPA still has status. A cluster-admin KEDR run has different permissions from the Agent.
 
 The Datadog cold-burst control compared one 20-item burst at each scaling target. Its last-claim windows were 143.5–156.6 seconds at target 2 and 287.47–300.86 seconds at target 20. Those runs motivate collecting demand and drain across repeated starts. They do not determine a new scaling target. [AKS findings](https://github.com/kedify/agent/issues/725) · [Step 2 acceptance and verification](https://github.com/kedify/dashboard-api-service/issues/73).
 
@@ -40,3 +39,7 @@ The feature Agent collector read AKS using the lab Agent identity and sent its o
 The [two-trigger ceiling experiment](paired-ceiling/README.md) compares a measured queue with a forecast and exercises both Kedify HTTP scalers.
 
 The [HTTP traffic experiment](http-traffic/README.md) exercises the two Kedify HTTP scalers with live requests, measured completions, readiness failures and replica limits.
+
+The [ready-demand experiment](ready-demand/README.md) demonstrates a RabbitMQ ready-message proposal without owner annotations, a combined ready/unacknowledged control and two opaque Prometheus queries. Compare the numeric value, confidence and explanation in live KEDR and the saved review/export.
+
+Compare cold returns, warm-worker cost and one-step CPU floor reductions in the [replica minimum fixture](minimum/README.md).
