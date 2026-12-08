@@ -65,7 +65,8 @@ load = named(cpu["Deployment", "insights-step2-ceiling-signal"], "insights-step2
 command = load["spec"]["template"]["spec"]["containers"][0]["command"]
 command[-1] = (command[-1].replace("insights-step2-cpu-reviewed", "insights-step2-two")
                .replace("insights-step2-cpu", "insights-step2-reduce")
-               .replace("(.109, .098, .089)", "(.18, .13, .11)"))
+               .replace("(.109, .098, .089)", "(.22, .15, .105)")
+               .replace("time.time() // 60", "time.time() // 40"))
 items.append(load)
 items.extend(resources("cooldown", "--floor").values())
 
