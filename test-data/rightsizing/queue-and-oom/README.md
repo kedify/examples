@@ -1,8 +1,8 @@
 # Queue scaling and repeatable OOM fixtures
 
-Use these in an isolated test cluster with KEDA, a NetworkPolicy-capable CNI, an existing `rightsizing-followup` namespace, and KEDA installed in `keda`. The ClusterIP Redis instance contains in-memory synthetic data. Changing namespaces also requires updating the scaler address and the NetworkPolicy's KEDA namespace selector.
+Use a disposable cluster with KEDA installed in `keda`, a NetworkPolicy-capable CNI and an empty `rightsizing-followup` namespace. The manifests and commands assume these exact namespace names. Redis runs behind a ClusterIP service and stores synthetic data in memory.
 
-Set `LAB_CONTEXT` to a disposable test context. Check for existing `sizing-*` resources and use a dedicated namespace where the names are free. Start at the repository root.
+Set `LAB_CONTEXT` to the test context. Check for existing `sizing-*` resources before proceeding. Start at the repository root.
 
 ```sh
 cd test-data/rightsizing/queue-and-oom
