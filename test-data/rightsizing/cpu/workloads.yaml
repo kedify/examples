@@ -112,7 +112,7 @@ spec:
             - name: BASELINE_MEMORY_MIB
               value: "96"
             - name: SCHEDULE_JSON
-              value: '{"loop":true,"steps":[{"profile":"idle","durationSeconds":660},{"profile":"high","durationSeconds":300}]}'
+              value: '{"loop":true,"steps":[{"profile":"idle","durationSeconds":600},{"profile":"high","durationSeconds":300}]}'
           resources:
             requests: {cpu: 120m, memory: 160Mi}
             limits: {cpu: "1", memory: 760Mi}

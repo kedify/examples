@@ -4,7 +4,7 @@ import json
 import math
 import time
 from concurrent.futures import ThreadPoolExecutor
-from urllib.error import URLError
+from http.client import HTTPException
 from urllib.request import Request, urlopen
 
 URL = "http://vllm:8000/v1/completions"
@@ -32,7 +32,7 @@ def send_requests(deadline, worker):
             with urlopen(request, timeout=15) as response:
                 generated_tokens += json.load(response)["usage"]["completion_tokens"]
             latencies.append(time.monotonic() - started)
-        except (URLError, TimeoutError, ValueError, KeyError) as error:
+        except (OSError, HTTPException, ValueError, KeyError) as error:
             if failures == 0:
                 print(f"Worker {worker} first failure: {error}", flush=True)
             failures += 1

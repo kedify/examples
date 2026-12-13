@@ -1,8 +1,14 @@
 # Kubernetes rightsizing test workloads
 
-Use these synthetic workloads to compare sizing advice in Kedify Insights,
-PerfectScale, or other Kubernetes tooling. The manifests use standard Kubernetes
+Use these synthetic workloads to compare sizing advice from Kedify Insights
+or other Kubernetes rightsizing tools. The manifests use standard Kubernetes
 APIs and do not install a recommender or require a public endpoint.
+
+Use a disposable cluster. Check that the `rightsizing` and `rightsizing-gpu`
+namespaces are unused before applying these fixtures. The `mixed-containers`
+disruption budget protects its only replica, so a node drain or upgrade can
+stall. The memory CronJob deliberately runs out of memory twice an hour until
+you remove it. See [cleanup](#cleanup) before starting.
 
 ```bash
 kubectl apply -k test-data/rightsizing/cpu
@@ -20,7 +26,7 @@ The HPA and `kubectl top` need a working Kubernetes Metrics API.
 | --- | --- |
 | `overprovisioned` | Steady CPU and memory usage well below requests. |
 | `cpu-throttled` | Five-minute bursts capped at 350m despite a 900m target. Compare throttling and the CPU limit recommendation with `bursty-unthrottled`. |
-| `bursty-unthrottled` | The same high-load profile with room to reach its CPU target. Look for recommendations that preserve headroom for bursts. |
+| `bursty-unthrottled` | The same ten minutes idle and five minutes under load, with room to reach its CPU target. Look for recommendations that preserve headroom for bursts. |
 | `mixed-containers` | Application memory usage exceeds its request while the idle nginx sidecar has oversized requests. Look for distinct per-container recommendations. |
 | `startup-spike` | The same container starts on a 90-second CPU and memory spike, then drops to steady state. Use `kubectl -n rightsizing rollout restart deploy/startup-spike` to collect another startup sample. |
 | `hpa-container` | A CPU utilization HPA scales to its two-replica cap using only the application container. Check whether a request change also changes the effective HPA target for that container. |
@@ -52,6 +58,10 @@ GPU utilization and framebuffer memory. Verify that DCGM exposes
 framebuffer memory are available for tools that use those as the denominator.
 The Deployment defaults to zero replicas so CPU labs can keep the configuration
 without reserving a GPU.
+
+The example tolerates `sku=gpu:NoSchedule`. Check the taints on your GPU
+nodes. If they use a different key such as `nvidia.com/gpu`, adapt the
+toleration in `gpu/inference.yaml` before scaling up.
 
 ```bash
 kubectl apply -k test-data/rightsizing/gpu
@@ -102,3 +112,18 @@ kubectl label namespace rightsizing-gpu insights.kedify.io/scrape=true --overwri
 For safe HPA replay, compare the effective CPU target in millicores before and
 after changing application CPU requests. Leave the sidecar out of this
 calculation because the HPA metric targets the application container.
+
+## Cleanup
+
+Stop the port-forward and check the current context. Each command below
+deletes the fixture namespace and everything in it. Run only the commands
+for namespaces you created for this test and confirmed contain no other
+workloads. Removing the CPU fixture also removes the disruption budget
+and stops both CronJobs.
+
+```bash
+kubectl config current-context
+kubectl delete -k test-data/rightsizing/cpu
+# Only if you ran the optional GPU fixture
+kubectl delete -k test-data/rightsizing/gpu
+```
