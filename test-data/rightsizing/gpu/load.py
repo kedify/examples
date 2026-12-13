@@ -32,7 +32,7 @@ def send_requests(deadline, worker):
             with urlopen(request, timeout=15) as response:
                 generated_tokens += json.load(response)["usage"]["completion_tokens"]
             latencies.append(time.monotonic() - started)
-        except (OSError, HTTPException, ValueError, KeyError) as error:
+        except (OSError, HTTPException, ValueError, KeyError, TypeError) as error:
             if failures == 0:
                 print(f"Worker {worker} first failure: {error}", flush=True)
             failures += 1

@@ -104,9 +104,13 @@ For Kedify Insights on a connected cluster with namespace opt-in enabled, label
 the fixture namespaces:
 
 ```bash
-kubectl label namespace rightsizing insights.kedify.io/scrape=true --overwrite
-# If you applied the GPU fixture:
-kubectl label namespace rightsizing-gpu insights.kedify.io/scrape=true --overwrite
+kubectl label namespace rightsizing insights.kedify.io/scrape=true
+```
+
+Only if you installed the GPU fixture, opt it in separately.
+
+```bash
+kubectl label namespace rightsizing-gpu insights.kedify.io/scrape=true
 ```
 
 For safe HPA replay, compare the effective CPU target in millicores before and
@@ -115,15 +119,23 @@ calculation because the HPA metric targets the application container.
 
 ## Cleanup
 
-Stop the port-forward and check the current context. Each command below
-deletes the fixture namespace and everything in it. Run only the commands
-for namespaces you created for this test and confirmed contain no other
-workloads. Removing the CPU fixture also removes the disruption budget
-and stops both CronJobs.
+Stop the port-forward and confirm that you are on the disposable cluster.
 
 ```bash
 kubectl config current-context
+```
+
+Each cleanup command deletes an entire namespace. Run it only if you created
+that namespace for this test and confirmed that it contains no other workloads.
+
+To remove the CPU fixture, its disruption budget and both CronJobs, run
+
+```bash
 kubectl delete -k test-data/rightsizing/cpu
-# Only if you ran the optional GPU fixture
+```
+
+Only if you installed the optional GPU fixture, remove it separately.
+
+```bash
 kubectl delete -k test-data/rightsizing/gpu
 ```
