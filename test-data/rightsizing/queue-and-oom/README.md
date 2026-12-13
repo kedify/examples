@@ -2,10 +2,24 @@
 
 Use these in an isolated test cluster with KEDA, a NetworkPolicy-capable CNI, an existing `rightsizing-followup` namespace, and KEDA installed in `keda`. The ClusterIP Redis instance contains in-memory synthetic data. Changing namespaces also requires updating the scaler address and the NetworkPolicy's KEDA namespace selector.
 
-Choose your test context explicitly. On the shared AKS lab, verify the context and kube-system UID against the lab inventory before making changes. Check for existing `sizing-*` fixtures before using the commands.
+Set `LAB_CONTEXT` to a disposable test context. Check for existing `sizing-*` resources and use a dedicated namespace where the names are free. Start at the repository root.
 
 ```sh
-k() { kubectl --context "$LAB_CONTEXT" -n rightsizing-followup "$@"; }
+cd test-data/rightsizing/queue-and-oom
+k() { kubectl --context "${LAB_CONTEXT:?set LAB_CONTEXT first}" -n rightsizing-followup "$@"; }
+```
+
+If collection requires namespace opt-in, label only your test namespace before collecting evidence.
+
+```sh
+kubectl --context "${LAB_CONTEXT:?set LAB_CONTEXT first}" label namespace rightsizing-followup insights.kedify.io/scrape=true
+```
+
+## Deployment and ScaledObject
+
+The [Step 2 sample](https://github.com/kedify/examples/tree/main/samples/insights-step2/) uses an activation threshold of one. This comparison uses the default zero threshold and keeps both consumers on one NetworkPolicy-protected broker with separate lists. That lets you change the Deployment's queue target without changing the batch workload.
+
+```sh
 k apply --dry-run=server -k baseline
 k apply -k baseline
 k rollout status deployment/sizing-queue
@@ -18,8 +32,13 @@ With the queue empty the worker can scale to zero. Add twenty items, observe act
 ```sh
 k exec deploy/sizing-queue -- redis-cli RPUSH sizing-items 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20
 k exec deploy/sizing-queue -- redis-cli LLEN sizing-items
+k get --raw '/apis/external.metrics.k8s.io/v1beta1/namespaces/rightsizing-followup/s0-redis-sizing-items?labelSelector=scaledobject.keda.sh%2Fname%3Dsizing-queue-worker'
 k get hpa keda-hpa-sizing-queue-worker -w
 ```
+
+Compare `LLEN sizing-items` with the timestamped external metric for this ScaledObject. The endpoint returns total queue length. The generated HPA reports a per-replica value for `AverageValue`. Check the replica count when comparing them. Stop the watch with Ctrl+C.
+
+## Paired memory recovery
 
 The separate memory Deployment touches 64 MiB after 20 seconds under a 48 MiB limit. Capture the old Pod's last termination reason and timestamp, restart count and memory request/limit before the old Pod disappears. Apply the paired test overlay to the fixture and observe a fresh Pod retain the same 64 MiB with a 100 MiB request and limit. This tests the outcome of an explicit operator experiment. A working profile does not establish an optimal setting or a production recommendation.
 
@@ -27,11 +46,16 @@ The separate memory Deployment touches 64 MiB after 20 seconds under a 48 MiB li
 k get pod -l app=sizing-oom-pair -o yaml
 k apply -k recovered
 k rollout status deploy/sizing-oom-pair
-k logs deploy/sizing-oom-pair
+k logs -f deploy/sizing-oom-pair
+```
+
+Rollout can finish during the initial sleep. Wait for `64 MiB retained`, then stop following logs with Ctrl+C. Wait for a fresh metrics sample from the new Pod before recording usage.
+
+```sh
 k top pod -l app=sizing-oom-pair --containers
 ```
 
-Reapplying `baseline` starts a fresh OOM cycle. Remove only this fixture with `k delete -k baseline`. Existing CPU, memory, standalone HPA, CronJob and optional GPU workloads are described in [examples PR #129](https://github.com/kedify/examples/pull/129).
+Reapplying `baseline` starts a fresh OOM cycle. The [additional rightsizing workloads in PR #129](https://github.com/kedify/examples/pull/129) are separate and optional.
 
 ## Second pass with batch ownership
 
@@ -41,16 +65,15 @@ After the continuous consumer test, enable the optional ScaledJob. Both experime
 k apply --dry-run=server -k batch
 k apply -k batch
 k exec deploy/sizing-queue -- redis-cli RPUSH sizing-jobs a b c d
+k exec deploy/sizing-queue -- redis-cli LLEN sizing-jobs
 k get jobs -l scaledjob.keda.sh/name=sizing-queue-job -w
+# Stop the watch with Ctrl+C before inspecting Job details.
 k get jobs -l scaledjob.keda.sh/name=sizing-queue-job -o yaml
 ```
 
-Record job ownership, creation and completion times, concurrency and outcomes. Compare the worker Deployment's generated HPA with the ScaledJob's directly owned Jobs. For queue checks under either model, compare Redis `LLEN` with the external metric and its timestamp. A generated HPA reports *per-replica* external utilization for `AverageValue`. Validate its range and denominator around activation before presenting it as waiting items. KEDA's external metric endpoint for the Deployment returns total queue length.
+Record job ownership, creation and completion times, concurrency and outcomes. Compare the worker Deployment's generated HPA with the ScaledJob's directly owned Jobs. Compare `LLEN sizing-jobs` with the number of active Jobs. KEDA does not expose a ScaledObject external metric for this ScaledJob.
 
-```sh
-k get --raw '/apis/external.metrics.k8s.io/v1beta1/namespaces/rightsizing-followup/s0-redis-sizing-items?labelSelector=scaledobject.keda.sh%2Fname%3Dsizing-queue-worker'
-k delete -k batch
-```
+A Job calls `LPOP` before it starts processing, so the list excludes work in progress. The default ScaledJob strategy also subtracts running Jobs. With one item waiting and one Job running, the next item can wait until that Job finishes, even below the concurrency cap.
 
 ## Compare two queue targets
 
@@ -65,3 +88,7 @@ k exec deploy/sizing-queue -- redis-cli RPUSH sizing-items 1 2 3 4 5 6 7 8 9 10 
 ```
 
 To return to the original target without changing the memory experiment, reverse the two values in the ScaledObject patch. The generated HPA follows its owner.
+
+## Cleanup
+
+If you installed the batch overlay, run `k delete -k batch` first. Remove the broker, worker and memory fixture with `k delete -k baseline`, even if you applied `recovered`. If you added the scrape label, remove it with `kubectl --context "${LAB_CONTEXT:?set LAB_CONTEXT first}" label namespace rightsizing-followup insights.kedify.io/scrape-`. Leave pre-existing labels and the namespace in place.
