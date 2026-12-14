@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sizing-queue
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sizing-queue
+  template:
+    metadata:
+      labels:
+        app: sizing-queue
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: redis
+          image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+          args: [redis-server, --save, "", --appendonly, "no", --maxmemory, 16mb]
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: [redis-cli, ping]
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {cpu: 100m, memory: 48Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sizing-queue
+spec:
+  selector:
+    app: sizing-queue
+  ports:
+    - port: 6379
+      targetPort: redis
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sizing-queue
+spec:
+  podSelector:
+    matchLabels:
+      app: sizing-queue
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              sizing-queue-client: "true"
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keda
+      ports:
+        - {protocol: TCP, port: 6379}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sizing-queue-worker
+spec:
+  selector:
+    matchLabels:
+      app: sizing-queue-worker
+  template:
+    metadata:
+      labels:
+        app: sizing-queue-worker
+        sizing-queue-client: "true"
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: worker
+          image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+          command: [sh, -ec]
+          args:
+            - |
+              while true; do
+                redis-cli -e -h sizing-queue BLPOP sizing-items 0 >/dev/null
+                sleep 15
+              done
+          resources:
+            requests: {cpu: 5m, memory: 8Mi}
+            limits: {cpu: 50m, memory: 32Mi}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: sizing-queue-worker
+spec:
+  scaleTargetRef:
+    name: sizing-queue-worker
+  minReplicaCount: 0
+  maxReplicaCount: 2
+  pollingInterval: 5
+  cooldownPeriod: 30
+  triggers:
+    - type: redis
+      metadata:
+        address: sizing-queue.rightsizing-followup.svc:6379
+        listName: sizing-items
+        listLength: "2"

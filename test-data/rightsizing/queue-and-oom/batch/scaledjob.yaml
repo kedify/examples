@@ -1,0 +1,42 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: sizing-queue-job
+spec:
+  pollingInterval: 5
+  maxReplicaCount: 2
+  successfulJobsHistoryLimit: 4
+  failedJobsHistoryLimit: 2
+  jobTargetRef:
+    activeDeadlineSeconds: 60
+    backoffLimit: 0
+    template:
+      metadata:
+        labels:
+          app: sizing-queue-job
+          sizing-queue-client: "true"
+      spec:
+        automountServiceAccountToken: false
+        restartPolicy: Never
+        containers:
+          - name: worker
+            image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+            command: [sh, -ec]
+            args:
+              - |
+                item=$(redis-cli -e --raw -h sizing-queue LPOP sizing-jobs)
+                if [ -z "$item" ]; then
+                  echo "No item available"
+                  exit 1
+                fi
+                sleep 15
+                echo "Completed one item"
+            resources:
+              requests: {cpu: 5m, memory: 8Mi}
+              limits: {cpu: 50m, memory: 32Mi}
+  triggers:
+    - type: redis
+      metadata:
+        address: sizing-queue.rightsizing-followup.svc:6379
+        listName: sizing-jobs
+        listLength: "1"
