@@ -69,7 +69,7 @@ The fixture carries both identities, the raw board identifier
 in `card_model` and the bare-metal SPX/NPS1 partition labels. The normalized
 rows use `amd-device-metrics` and the workload's `amd.com/gpu` allocation.
 The Agent collects AMD device measurements through the configured trusted
-`agent.insights.gpu.amdExistingService` endpoint. KEDR can consume normalized
+`agent.insights.gpu.amdService` endpoint. KEDR can consume normalized
 AMD rows from a trusted Prometheus source selected with `--prometheus-url`. The shipped GPU rule group maps NVIDIA DCGM fields. For raw AMD gauges the Agent’s direct collector verifies Pod and whole-device identity before publishing observations.
 Physical AMD GPU-hours require complete whole-device observations for every
 allocated unit on every current worker. An allocation count or a reachable
